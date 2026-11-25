@@ -234,7 +234,7 @@ export function normalizeJudge(o, ctx = {}) {
   const right = claims.find((c) => c.verdict === "right");
   const evidence = o.evidence && inSaid(o.evidence) ? String(o.evidence) : right ? right.quote : claims.length ? "" : String(o.evidence || "");
   const errors = claims.filter((c) => c.verdict !== "right").map((c) => ({ quote: c.quote, fix: String(c.fix || "") })).slice(0, 5);
-  return { correct, simple: clamp10(o.simple), complete, evidence, gaps: strList(o.gaps), vague: strList(o.vague ?? o.hand_waved), extra, errors };
+  return { correct, simple: clamp10(o.simple), complete, evidence, gaps: strList(o.gaps).map((g) => (/^\d+$/.test(g.trim()) && ctx.topic?.outline?.[+g - 1] ? ctx.topic.outline[+g - 1].idea : g)), vague: strList(o.vague ?? o.hand_waved), extra, errors };
 }
 export const meterFrom = (j) => Math.round(((j.correct + j.simple + j.complete) / 30) * 100);
 

@@ -511,3 +511,12 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   ok("voice");
 }
 console.log("all checks passed");
+
+// judge gaps given as outline numbers are mapped to the idea text
+{
+  const { normalizeJudge } = await import("./provider.js");
+  const topic = { outline: [{ idea: "A" }, { idea: "B" }, { idea: "C" }] };
+  const r = normalizeJudge({ correct: 8, simple: 8, complete: 3, gaps: ["2", "C is missing"] }, { topic, turns: [] });
+  if (JSON.stringify(r.gaps) !== JSON.stringify(["B", "C is missing"])) throw new Error("gap index mapping: " + JSON.stringify(r.gaps));
+  console.log("ok - judge gap numbers");
+}
