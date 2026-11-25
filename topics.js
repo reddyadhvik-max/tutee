@@ -101,6 +101,8 @@ export const PHRASES = {
     why: "But why does that happen? I don't get the why yet.", example: "Can you give me a real-life example, like something at home?",
     flaw: (s) => `Okay, so ${s}? Did I get that right?`, pop: (q) => `Pop question! ${q}`, flag: (i) => `Wait, I think a step is missing. What about this: ${i}`,
     ack: "Oh, I think I get it. What comes next?", goodQ: "Good question.", inShort: "Here it is in short:",
+    deeper: (n) => `Let's go deeper. I'll break this into ${n} smaller parts.`, deepest: "That's as deep as I'll go here. Let's carry on.",
+    skipped: "Okay, skipping ahead.", hook: (h) => `Why care? ${h}`,
   },
   hi: {
     teachMe: "ठीक है, मुझे सिखाओ!", carryOn: "क्या मैं आगे बढ़ूँ?", didntCatch: "माफ़ करना, मैं समझ नहीं पाया, फिर से बोलोगे?",
@@ -111,6 +113,8 @@ export const PHRASES = {
     why: "पर ऐसा क्यों होता है? मुझे वजह समझ नहीं आई।", example: "कोई असली ज़िंदगी का उदाहरण दो, जैसे घर में?",
     flaw: (s) => `अच्छा, तो ${s}? मैंने सही समझा?`, pop: (q) => `पॉप सवाल! ${q}`, flag: (i) => `रुको, एक कदम छूट गया लगता है: ${i}`,
     ack: "ओह, समझ गया। आगे क्या होता है?", goodQ: "अच्छा सवाल।", inShort: "छोटे में कहूँ तो:",
+    deeper: (n) => `चलो गहराई में चलते हैं। इसे ${n} छोटे हिस्सों में समझते हैं।`, deepest: "यहाँ इतनी गहराई काफ़ी है। आगे चलते हैं।",
+    skipped: "ठीक है, आगे बढ़ते हैं।", hook: (h) => `यह क्यों ज़रूरी है? ${h}`,
   },
   hinglish: {
     teachMe: "Okay, mujhe sikhao!", carryOn: "Shall I carry on? Aage badhun?", didntCatch: "Sorry, samajh nahi aaya, ek baar phir bolo?",
@@ -121,5 +125,7 @@ export const PHRASES = {
     why: "Par aisa kyun hota hai? Why samajh nahi aaya.", example: "Ek real-life example do na, jaise ghar mein?",
     flaw: (s) => `Achha, toh ${s}? Sahi samjha maine?`, pop: (q) => `Pop question! ${q}`, flag: (i) => `Ruko, ek step miss ho gaya lagta hai: ${i}`,
     ack: "Oh, samajh gaya. Aage kya hota hai?", goodQ: "Achha sawaal.", inShort: "Short mein:",
+    deeper: (n) => `Chalo deeper chalte hain. Ise ${n} chhote parts mein samjhte hain.`, deepest: "Itna deep kaafi hai. Aage chalte hain.",
+    skipped: "Okay, skip karke aage chalte hain.", hook: (h) => `Kyun zaroori hai? ${h}`,
   },
 };

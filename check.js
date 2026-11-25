@@ -5,7 +5,7 @@ import { decideTurn, isGarbled } from "./turn.js";
 import { parseJSON, normalizeJudge, meterFrom, ask, MOCK, isMock } from "./provider.js";
 import { TOPICS, TOPIC_I18N, localTopic, mockTopic } from "./topics.js";
 import { Teach, firstSentences } from "./modes/teach.js";
-import { Learn, LEARN, sentences } from "./modes/learn.js";
+import { Learn, LEARN, sentences, intent, MAX_DEPTH } from "./modes/learn.js";
 
 const ok = (name) => console.log("ok -", name);
 
@@ -403,5 +403,60 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   assert.ok(sys.includes("own study material") && sys.includes("Condensation") && sys.includes("Class 6-8"), "judge reference = notes, level line");
   providers.groq = real;
   ok("notes topics");
+}
+// ---- Learn: go deeper / skip / off-outline question ----
+{
+  Object.assign(LEARN, { pauseMs: 0, questionMs: 0, carryOnMs: 0, checkMs: 0 });
+  assert.equal(intent("go deeper"), "deeper"); assert.equal(intent("can you tell me more about that"), "deeper"); assert.equal(intent("aur batao"), "deeper");
+  assert.equal(intent("skip"), "skip"); assert.equal(intent("next please"), "skip"); assert.equal(intent("आगे"), "skip");
+  assert.equal(intent("what happens next?"), null, "a question that ends in next is a question"); assert.equal(intent("why is the sky blue"), null);
+  const topic = TOPICS["newton's third law"];
+  const run = async (listen, sayResults = {}, t = topic) => {
+    const said = []; let li = 0, si = 0;
+    const io = { say: async (text, kind) => { said.push([kind, text]); return sayResults[si++] ?? true; }, listen: async () => listen[li++] ?? null, progress: () => {} };
+    const l = new Learn({ topic: t, lang: "en", ask: (task, ctx) => MOCK[task](ctx), io });
+    const card = await l.run(); return { l, said, card, kinds: said.map((x) => x[0]) };
+  };
+  // "go deeper" in the pause after idea 1: 2 sub-ideas inserted after it and taught next
+  let r = await run(["go deeper"]);
+  assert.equal(r.l.out.length, topic.outline.length + 2, "outline grew by the sub-ideas");
+  assert.equal(r.l.out[1].depth, 1); assert.equal(r.l.out[3].idea, topic.outline[1].idea, "original idea 2 follows the subs");
+  const iDeeper = r.kinds.indexOf("deeper");
+  assert.ok(r.said[iDeeper][1].includes("2 smaller parts") && r.said[iDeeper + 1][1] === sentences(r.l.out[1].explain)[0], "subs taught right after");
+  assert.equal(r.card.pops.length, 3); assert.equal(r.kinds.at(-1), "done");
+  // "go deeper" said while cutting in mid-chunk stops that chunk; subs from leftover source sentences when present
+  const t2 = { ...topic, outline: topic.outline.map((o, i) => (i ? o : { ...o, more: ["First extra fact about forces in pairs.", "Second extra fact about forces in pairs.", "Third extra fact about pushes and pulls.", "Fourth extra fact about pushes and pulls."] })) };
+  r = await run(["go deeper"], { 1: false }, t2); // cut in on the first sentence of idea 1
+  assert.ok(!r.said.some((x) => x[1] === sentences(topic.outline[0].explain)[1]), "rest of the chunk not read after going deeper");
+  assert.equal(r.l.out[1].explain, "First extra fact about forces in pairs. Second extra fact about forces in pairs.", "sub-ideas built from the leftover sentences");
+  // depth limit
+  const deep = new Learn({ topic, ask: (task, ctx) => MOCK[task](ctx), io: { say: async () => true, listen: async () => null } });
+  deep.out[0].depth = MAX_DEPTH; await deep.deeper();
+  assert.equal(deep.out.length, topic.outline.length, "no deeper than MAX_DEPTH");
+  // "skip" mid-chunk: rest of the chunk dropped, next idea starts, no check for the skipped one
+  r = await run(["skip"], { 1: false });
+  const iSkip = r.kinds.indexOf("skip");
+  assert.ok(iSkip > 0 && r.said[iSkip + 1][1] === sentences(topic.outline[1].explain)[0], "skip moves to the next idea");
+  // an off-outline question still gets an answer (mock: closest topic sentence), then carry on
+  r = await run(["what about a rocket in space?", "yes"]);
+  const iAns = r.kinds.indexOf("answer");
+  assert.ok(iAns > 0 && /rocket|gas/i.test(r.said[iAns][1]), "off-outline question answered from the topic text");
+  ok("learn go deeper / skip");
+}
+
+// ---- Teach: credit beyond the outline; Clarity Card related chips ----
+{
+  const topic = { ...TOPICS.photosynthesis, related: ["Respiration", "Food chain", "Chlorophyll"] };
+  const t = new Teach({ topic, ask: (task, ctx) => MOCK[task](ctx) });
+  const base = await new Teach({ topic, ask: (task, ctx) => MOCK[task](ctx) }).turn("Plants make their own food using light, water and carbon dioxide.");
+  const r = await t.turn("Plants make their own food using light, water and carbon dioxide. Gardeners notice that leaves in the shade grow slower because less light reaches them.");
+  assert.ok(r.judge.extra.length === 1 && r.judge.correct > base.judge.correct, "correct point outside the outline earns credit");
+  const card = t.card();
+  assert.ok(card.well.some((w) => w.startsWith("Beyond the outline")), "card shows it");
+  assert.deepEqual(card.related, ["Respiration", "Food chain", "Chlorophyll"], "related topics on the card");
+  const { clarityCard } = await import("./modes/card.js");
+  const c2 = clarityCard({ mode: "teach", topic, turns: ["x"], judge: { correct: 8, simple: 8, complete: 4, evidence: "", gaps: [], vague: [], extra: [], errors: [{ quote: "give out carbon dioxide", fix: "they give out oxygen" }] } });
+  assert.ok(c2.weak[0] === 'You said "give out carbon dioxide": they give out oxygen', "judge errors listed with the fix");
+  ok("teach extra credit + card related");
 }
 console.log("all checks passed");
