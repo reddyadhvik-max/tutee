@@ -299,8 +299,9 @@ export const MOCK = {
     return { say: `${P(ctx).inShort} ${ctx.chunk.idea}` };
   },
   check(ctx) {
-    const a = ctx.text.toLowerCase(), keys = ctx.chunk.answer || [];
-    const correct = keys.length ? keys.some((k) => a.includes(k.toLowerCase())) : a.split(/\s+/).length >= 4;
+    const flat = (t) => String(t).toLowerCase().replace(/[-‐–]/g, " "); // "information-carrying" == "information carrying"
+    const a = flat(ctx.text), keys = ctx.chunk.answer || [];
+    const correct = keys.length ? keys.some((k) => a.includes(flat(k))) : a.split(/\s+/).length >= 4;
     return { correct, say: correct ? P(ctx).right : P(ctx).wrong };
   },
   judge(ctx) {
@@ -323,13 +324,14 @@ export const MOCK = {
   topic: (ctx) => mockTopic(ctx.title),
   // Go deeper with no key: the idea's leftover source sentences become sub-ideas; else two generic angles.
   deeper(ctx) {
-    const c = ctx.chunk, more = c.more || [];
-    const mk = (idea, explain) => ({ idea, explain, alt: explain, check: `Can you explain this: ${idea}`, answer: keywords(idea) });
-    if (more.length >= 2) {
-      const groups = [];
-      for (let i = 0; i < more.length && groups.length < 4; i += 2) groups.push(more.slice(i, i + 2));
-      if (groups.length >= 2 || groups[0].length === 2) return { ideas: (groups.length >= 2 ? groups : groups[0].map((s) => [s])).map((g) => mk(g[0].length > 160 ? g[0].slice(0, 157) + "…" : g[0], g.join(" "))) };
+    const c = ctx.chunk, short = (t) => (t.length > 160 ? t.slice(0, 157) + "…" : t);
+    const mk = (idea, explain) => ({ idea: short(idea), explain, alt: explain, check: `Can you explain this: ${short(idea)}`, answer: keywords(idea) });
+    const pool = c.more?.length ? c.more : c.alt !== c.explain ? splitS(c.alt) : [];
+    if (pool.length >= 2) {
+      const per = pool.length >= 4 ? 2 : 1, groups = [];
+      for (let i = 0; i < pool.length && groups.length < 4; i += per) groups.push(pool.slice(i, i + per));
+      return { ideas: groups.map((g) => mk(g[0], g.join(" "))) };
     }
-    return { ideas: [mk(`${c.idea} An example`, c.alt), mk(`${c.idea} Why it matters`, `${P(ctx).inShort} ${c.idea} The rest of ${ctx.topic.title} builds on this.`)] };
+    return { ideas: [mk(pool[0] || c.alt, pool[0] || c.alt), mk(c.idea, `${P(ctx).inShort} ${c.idea} The rest of ${ctx.topic.title} builds on this.`)] };
   },
 };

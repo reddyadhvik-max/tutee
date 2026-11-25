@@ -33,21 +33,39 @@
 <main>
   <!-- Home -->
   <section class="view home" id="home" aria-labelledby="homeTitle">
-    <h2 id="homeTitle" class="hero reveal">What are we studying?</h2>
-    <fieldset class="card lang-picker reveal">
-      <legend>Language</legend>
-      <div class="pills">
-        <label class="pill"><input type="radio" name="lang" value="en" checked> English</label>
-        <label class="pill"><input type="radio" name="lang" value="hi"> हिन्दी</label>
-        <label class="pill"><input type="radio" name="lang" value="hinglish"> Hinglish</label>
+    <h2 id="homeTitle" class="hero reveal">What do you want to learn?</h2>
+    <div class="card ask-card reveal">
+      <div class="topic-row"><input id="customTopic" class="big-input" type="text" placeholder="Any topic, any language: black holes, French Revolution…" aria-labelledby="homeTitle" autocomplete="off" enterkeyhint="go"><button class="icon-btn" id="sayTopic" type="button" aria-label="Say a topic" aria-pressed="false"><svg><use href="#i-mic"/></svg></button></div>
+      <p class="hint">Type it or say it. Or try one of these:</p>
+      <div class="suggest" id="topicOptions" role="group" aria-label="Suggested topics"></div>
+      <div class="pickers">
+        <fieldset class="lang-picker">
+          <legend>Language</legend>
+          <div class="pills">
+            <label class="pill"><input type="radio" name="lang" value="en" checked> English</label>
+            <label class="pill"><input type="radio" name="lang" value="hi"> हिन्दी</label>
+            <label class="pill"><input type="radio" name="lang" value="hinglish"> Hinglish</label>
+          </div>
+        </fieldset>
+        <fieldset class="level-picker">
+          <legend>Level</legend>
+          <div class="pills" id="levelOptions"></div>
+        </fieldset>
       </div>
-    </fieldset>
-    <fieldset class="card topic-picker reveal">
-      <legend>Topic</legend>
-      <div class="pills" id="topicOptions"></div>
-      <label class="topic-custom" for="customTopic">Or type or say any topic</label>
-      <div class="topic-row"><input id="customTopic" type="text" placeholder="e.g. black holes" autocomplete="off"><button class="icon-btn" id="sayTopic" type="button" aria-label="Say a topic" aria-pressed="false"><svg><use href="#i-mic"/></svg></button></div>
-    </fieldset>
+      <label class="field" for="focus">Focus <span class="opt">(optional)</span></label>
+      <input id="focus" type="text" placeholder="for JEE, just the basics, exam tomorrow" autocomplete="off">
+      <details class="notes" id="notesBox">
+        <summary>Paste your notes or a chapter <span class="opt">(optional)</span></summary>
+        <textarea id="notes" maxlength="12000" rows="6" placeholder="Paste up to about 12,000 characters. The lesson, checks and scoring will come from this text." aria-label="Your notes"></textarea>
+        <p class="hint"><span id="notesCount" class="num">0</span> / 12,000 characters</p>
+      </details>
+    </div>
+    <div class="card prep" id="preparing" hidden aria-live="polite" aria-busy="true">
+      <h3>Preparing your lesson</h3>
+      <p class="hint" id="prepWhat"></p>
+      <div class="skel title"></div>
+      <div class="skel"></div><div class="skel short"></div><div class="skel"></div><div class="skel short"></div><div class="skel"></div>
+    </div>
     <div class="mode-cards" role="group" aria-label="Pick a mode">
       <button class="mode-card learn reveal" id="startLearn" type="button">
         <span class="mode-icon" aria-hidden="true"><svg><use href="#i-book"/></svg></span>
@@ -64,6 +82,8 @@
   <section class="view session" id="session" hidden aria-labelledby="sessionTitle">
     <div class="card session-head reveal">
       <h2 id="sessionTitle" class="view-title"></h2>
+      <p class="source" id="source" hidden></p>
+      <figure class="fig" id="topicFig" hidden></figure>
       <div class="state-bar">
         <span class="mic-ring" aria-hidden="true"><svg><use href="#i-mic"/></svg></span>
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -89,6 +109,8 @@
       <form class="typed" id="typed"><input id="say" type="text" placeholder="No mic? Type what you'd say" aria-label="Type a turn" autocomplete="off"><button class="primary" type="submit">Send</button></form>
       <div class="controls">
         <button class="hold-btn" id="hold" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg>Hold to talk</button>
+        <button class="learn-only" id="deeperBtn" type="button">Go deeper</button>
+        <button class="learn-only" id="skipBtn" type="button">Skip</button>
         <button class="cut-btn" id="cut" type="button" title="Space also cuts in">Cut in <kbd>Space</kbd></button>
         <button class="end-btn" id="end" type="button">End session</button>
       </div>
@@ -105,6 +127,8 @@
       <section class="reveal"><h3><svg class="ok" aria-hidden="true"><use href="#i-check"/></svg>What went well</h3><ul class="went-well" id="cardWell"></ul></section>
       <section class="reveal"><h3><svg class="bad" aria-hidden="true"><use href="#i-alert"/></svg>Where it was vague or wrong</h3><ul class="vague-wrong" id="cardWeak"></ul></section>
       <section class="reveal"><h3><svg aria-hidden="true"><use href="#i-chat"/></svg>Pop questions to retry later</h3><ol class="pop-questions" id="cardPops"></ol></section>
+      <section class="reveal" id="cardImgsSec" hidden><h3><svg aria-hidden="true"><use href="#i-book"/></svg>Pictures from this lesson</h3><div class="img-strip" id="cardImgs"></div></section>
+      <section class="reveal" id="cardRelatedSec" hidden><h3><svg aria-hidden="true"><use href="#i-book"/></svg>Learn next</h3><div class="suggest" id="cardRelated"></div></section>
       <button class="primary home-btn reveal" id="backHome" type="button">Back to home</button>
     </article>
   </section>
@@ -116,6 +140,7 @@
     <label>Provider <select id="provider"><option value="mock">Mock (no key)</option><option value="groq">Groq free (gpt-oss-20b)</option><option value="gemini">Gemini free (Flash-Lite)</option></select></label>
     <label>Groq key <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
     <label>Gemini key <input id="geminiKey" type="password" autocomplete="off" placeholder="AIza..."></label>
+    <div class="voice-row"><label>Pip's voice <select id="voice"></select></label><button class="link-btn" id="previewVoice" type="button">Preview</button></div>
     <label class="check"><input id="headphones" type="checkbox"> Headphones: talk over Pip to cut in</label>
     <label class="check"><input id="holdOnly" type="checkbox"> Noisy room: only listen while I hold the button</label>
     <label class="check"><input id="mute" type="checkbox"> Mute Pip's voice (text only)</label>

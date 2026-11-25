@@ -3,7 +3,7 @@
 // Network first, cache as fallback, so an online reload always gets fresh files. Bump VERSION when FILES changes.
 const VERSION = "tutee-v1.1.0";
 const FILES = [
-  "./", "index.html", "style.css", "app.js", "config.js", "topics.js", "provider.js", "turn.js", "tts.js", "jargon.js", "sources.js",
+  "./", "index.html", "style.css", "app.js", "config.js", "topics.js", "provider.js", "turn.js", "tts.js", "jargon.js", "sources.js", "images.js",
   "asr/index.js", "asr/webspeech.js", "asr/groq-whisper.js", "modes/learn.js", "modes/teach.js", "modes/card.js",
   "topics/science.js", "topics/civic.js", "manifest.webmanifest", "icon.svg",
 ];

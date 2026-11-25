@@ -459,4 +459,55 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   assert.ok(c2.weak[0] === 'You said "give out carbon dioxide": they give out oxygen', "judge errors listed with the fix");
   ok("teach extra credit + card related");
 }
+// ---- open images: licence filter, caption (attribution), matching (saved Commons fixture, no network) ----
+{
+  const { readFileSync } = await import("node:fs");
+  const { licenseOk, caption, chooseImages, rankFiles, fetchImages } = await import("./images.js");
+  const pages = JSON.parse(readFileSync(new URL("./fixtures/commons-imageinfo.json", import.meta.url), "utf8"));
+  const m87 = pages.find((p) => p.title.includes("Messier 87"));
+  const c = caption(m87.title, m87.imageinfo[0]);
+  assert.deepEqual([c.license, c.page, c.author.startsWith("Event Horizon Telescope")], ["CC BY 4.0", "https://commons.wikimedia.org/wiki/File:Black_hole_-_Messier_87_crop_max_res.jpg", true], "licence, file page, author");
+  assert.ok(c.src.startsWith("https://") && c.w === 480 && c.alt && !/[<>]/.test(c.author + c.alt), "thumbnail + HTML stripped");
+  for (const p of pages) assert.ok(licenseOk(p.imageinfo[0]), `${p.title} passes`);
+  const info = m87.imageinfo[0], meta = (o) => ({ ...info, extmetadata: { ...info.extmetadata, ...o } });
+  assert.equal(licenseOk(meta({ LicenseShortName: { value: "Fair use" } })), "", "fair use rejected");
+  assert.equal(licenseOk(meta({ LicenseShortName: { value: "" } })), "", "no licence rejected");
+  assert.equal(licenseOk(meta({ LicenseShortName: { value: "CC BY-NC 2.0" } })), "", "non-commercial rejected");
+  assert.equal(licenseOk(meta({ NonFree: { value: "true" } })), "", "NonFree flag rejected");
+  assert.equal(licenseOk({ ...info, mime: "video/webm" }), "", "video rejected");
+  assert.equal(licenseOk({ ...info, mime: "application/pdf" }), "", "pdf rejected");
+  assert.equal(licenseOk(meta({ LicenseShortName: { value: "Public domain" } })), "Public domain");
+  assert.equal(licenseOk(meta({ LicenseShortName: { value: "CC BY-SA 3.0" } })), "CC BY-SA 3.0");
+  assert.equal(caption("File:x.jpg", meta({ LicenseShortName: { value: "All rights reserved" } })), null);
+  // matching: by idea words, diagrams first, unmatched idea gets nothing (never a random picture)
+  const files = pages.map((p) => p.title);
+  assert.equal(rankFiles(files, "Gravitational waves were measured by LIGO")[0], "File:LIGO measurement of gravitational waves.svg");
+  assert.deepEqual(rankFiles(files, "The French king called the Estates General"), [], "no shared words -> no picture");
+  const ideas = [{ idea: "LIGO measured gravitational waves", explain: "" }, { idea: "Taxes in France", explain: "" }];
+  const got = chooseImages(pages, "File:Black_hole_-_Messier_87_crop_max_res.jpg", ideas, ideas.map((o) => rankFiles(files, o.idea)));
+  assert.equal(got.header.license, "CC BY 4.0"); assert.ok(got.byIdea[ideas[0].idea] && !got.byIdea[ideas[1].idea]);
+  assert.deepEqual(await fetchImages("x", ideas, "en", async () => { throw new TypeError("offline"); }), { header: null, byIdea: {} }, "offline -> no images, no throw");
+  ok("open images");
+}
+
+// ---- voice: natural voice ranking, numbers and abbreviations ----
+{
+  const tts = await import("./tts.js");
+  const V = (name, lang, d = false) => ({ name, lang, voiceURI: name, default: d });
+  const vs = [V("Albert", "en-US"), V("Samantha", "en-US", true), V("Rishi", "en-IN"), V("Google UK English Female", "en-GB"), V("Microsoft Neerja Online (Natural) - English (India)", "en-IN"), V("Lekha", "hi-IN"), V("Google हिन्दी", "hi-IN"), V("Veena (Enhanced)", "en_IN")];
+  const en = tts.rankVoices(vs, "en-IN").map((v) => v.name);
+  assert.equal(en[0], "Microsoft Neerja Online (Natural) - English (India)", "Edge natural voice first");
+  assert.equal(en[1], "Veena (Enhanced)", "then an enhanced en-IN voice");
+  assert.ok(!en.includes("Albert") && !en.includes("Lekha"), "novelty voices and other languages left out");
+  assert.equal(tts.rankVoices(vs, "hi-IN")[0].name, "Google हिन्दी");
+  assert.equal(tts.naturalize("CO2 rose 25% in 1990-2000, e.g. near cities; Dr. Rao said ~3 km."), "C O 2 rose 25 percent in 1990 to 2000, for example near cities; Doctor Rao said about 3 kilometres.");
+  assert.equal(tts.naturalize("It is 30°C, i.e. hot & dry."), "It is 30 degrees Celsius, that is hot and dry.");
+  assert.equal(tts.naturalize("1,00,000 लोग 5% ...", "hi-IN"), "100000 लोग 5 प्रतिशत ...");
+  assert.ok(tts.VOICE.rate < 1 && tts.VOICE.pitch.length > 1 && tts.VOICE.pauseMs > 0, "slower, pitch varies, pauses between sentences");
+  // muted speak still resolves, and cancel stops it at once with false (barge-in)
+  const p = tts.speak("Hello there. Second sentence.", "en-IN", true);
+  assert.ok(tts.speaking()); tts.cancel();
+  assert.equal(await p, false); assert.ok(!tts.speaking());
+  ok("voice");
+}
 console.log("all checks passed");
