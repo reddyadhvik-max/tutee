@@ -1,10 +1,10 @@
 # Spec checklist
 
-Every promise in the submitted prompt (`scaler-wispr-flow/phase-1/PROMPT_FORM.txt`), where it lives, and how it was checked for v1.0.
+Every promise in the submitted prompt (`scaler-wispr-flow/phase-1/PROMPT_FORM.txt`), where it lives, and how it was checked for v1.0, plus the v1.1 "any topic" additions at the end.
 
 How each item was verified:
 - **check.js**: covered by an assertion in `node check.js`.
-- **browser**: run end to end in Chrome via agent-browser in mock mode (25 Nov 2026). Speech was simulated by an init script that replaces `SpeechRecognition` with a fake one, so interim results, confidence and timing were real inputs to the app.
+- **browser**: run end to end in Chrome via agent-browser in mock mode (25 Nov 2026; v1.1 items on 26 Nov 2026 with typed turns). Speech was simulated by an init script that replaces `SpeechRecognition` with a fake one, so interim results, confidence and timing were real inputs to the app.
 - **untested-needs-mic** / **untested-needs-key** / **untested-needs-phone**: needs a real microphone, a real API key or a real Android phone. Not done yet.
 
 ## Platform
@@ -16,7 +16,7 @@ How each item was verified:
 ## Home screen
 
 - [x] Language picker: English, Hindi, Hinglish. Where: `index.html` `.lang-picker`, `topics.js` `LANGS`, default from `config.js` `defaultLang`. Verified: browser.
-- [x] Type a topic. Where: `#customTopic`, `app.js` `resolveTopic`. Unknown topics use an LLM outline (cached per language) or a generic mock outline. Verified: check.js (mock topic) + browser ("black holes").
+- [x] Type a topic. Where: `#customTopic`, `app.js` `resolveTopic`. Unknown topics use an LLM outline, Wikipedia (no key) or a generic outline; see v1.1 below. Verified: check.js + browser ("black holes", "French Revolution").
 - [x] Say a topic. Where: `#sayTopic`, `app.js` `sayTopic` (one Web Speech phrase in the picked language). Verified: browser (fake speech); **untested-needs-mic**.
 - [x] One big button per mode: Learn, Teach. Where: `#startLearn` / `#startTeach`, hideable with `config.features`. Verified: browser.
 
@@ -68,3 +68,19 @@ How each item was verified:
 - [x] `config.js` + `topics/*.js` packs for reuse. Verified: check.js (every pack validates) + browser (swapped to the civic pack with another name, persona, accent and Teach hidden; no logic changed).
 - [x] Settings "Test connection". Verified: check.js + browser.
 - [x] Offline: manifest + service worker caching the static files, never API calls. Verified: check.js (file list, no cross-origin) + browser (loaded offline, cache holds 21 same-origin files only).
+
+## Added in v1.1: any topic
+
+- [x] Home: "What do you want to learn?" is the main input (type or say, any language); demo topics are suggestion chips. Where: `index.html` `.ask-card`, `app.js` `renderTopics`. Verified: browser (`shots/01-03`).
+- [x] Level picker (Class 6-8 / 9-12 / College / Expert) and optional focus, fed into topic generation and the Pip, answer, check, judge and deeper prompts. Where: `topics.js` `LEVELS`, `provider.js` `levelLine`. Verified: check.js (level + focus in the topic prompt, level in the judge prompt).
+- [x] LLM topic: 4-10 ideas by breadth, level, language, focus, plus jargon, a hook and 3 related topics; validated (`validateTopic`/`cleanIdea`: placeholders, lorem, duplicates, non-objects, absurd lengths rejected; under 4 good ideas falls back). Verified: check.js. Real call: **untested-needs-key** (no `GEMINI_KEY` in the environment on 26 Nov).
+- [x] "Preparing your lesson" skeleton (min 300 ms). Where: `#preparing`, `app.js` `preparing`. Verified: browser (`shots/04-preparing-1440.png`).
+- [x] Cache per language + level + focus + topic (+ notes hash), LLM outlines preferred over cached free ones once a key is added. Where: `resolveTopic`. Verified: browser (second start of the same topic skips the skeleton).
+- [x] Paste notes (up to 12k chars): outline, checks and judge reference come from the text. Where: `#notes`, `sources.js` `notesDoc`/`notesTopic`, `provider.js` `notesLine` and topic prompt. Verified: check.js + browser (`shots/15-16`).
+- [x] No key: Wikipedia (en, or hi for Hindi) summary + article text, outline built deterministically (ideas, chunks by level, fill-the-gap checks with keyword answers, jargon from linked concept terms, related from intro links), "Based on Wikipedia: <title>" with link; falls back to the generic outline when nothing is found or offline. Where: `sources.js`. Verified: check.js (saved fixture `fixtures/wiki-black-hole.json`, fake fetch for disambiguation/hi host/offline) + browser (black holes, French Revolution, सौर मंडल).
+- [x] Learn: "go deeper" (voice or button) inserts 2-4 sub-ideas after the current one and teaches them next (max depth 2); "skip"/"next" moves on; off-outline questions answered (mock: closest sentence from the topic text). Where: `modes/learn.js` `intent`/`handle`/`deeper`, `PROMPTS.deeper`, `MOCK.deeper`. Verified: check.js + browser (`shots/06-07`).
+- [x] Teach: correct points beyond the outline earn credit (`extra` from the judge; mock: sentences sharing topic words). Clarity Card lists them, names each judge error with its fix, and shows 3 related topics as tap-to-start chips. Verified: check.js + browser (`shots/08`).
+- [x] Judge partial credit: quoted claims with verdicts, code computes correct (floor 2 when anything is right, 0 only when nothing is), invented quotes dropped, temperature 0. Verified: check.js with the real failing sentence ("plants make food using sunlight and chlorophyll, and give out carbon dioxide": the fake reply says correct 0, the app scores 8/10). Real model: **untested-needs-key**.
+- [x] Open images: one picture per idea from the topic's Wikipedia article (Commons files), CC/PD bitmap/drawing only, title + author + licence + file-page link, lazy with a skeleton, under the current Learn chunk, strip on the Clarity Card, cached per topic. Where: `images.js`. Verified: check.js (licence filter, caption, matching; fixture `fixtures/commons-imageinfo.json`) + browser (`shots/05`, `08`, `10`).
+- [x] Voice: most natural installed voice per language, picker + Preview in Settings (saved), sentence by sentence with pauses, rate 0.95, pitch varies, numbers/units/abbreviations in words; cancel stops at once. Where: `tts.js`. Verified: check.js (ranking, naturalize, cancel) + browser (`shots/17`). How it sounds: **untested-needs-mic**. Neural in-browser TTS: not done.
+
