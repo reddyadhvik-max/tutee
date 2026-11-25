@@ -77,7 +77,9 @@ const GAP = { en: "Fill the gap:", hi: "खाली जगह भरो:", hing
 // Jargon: linked terms that occur in the text (most frequent first), then Capitalised phrases used mid-sentence.
 function jargonOf(doc, all) {
   const tl = doc.title.toLowerCase();
-  const linked = doc.links.map((l) => l.replace(/\s*\(.*\)$/, "")).filter((l) => l.length > 2 && l.length <= 30 && !/^\d/.test(l) && l.toLowerCase() !== tl && has(all, l));
+  // Single words must be long and used in lower case somewhere (so "France" or "light" never buzz); phrases always qualify.
+  const concept = (l) => /\s/.test(l) || (l.length >= 7 && (!/\p{Lu}/u.test(l[0]) || new RegExp(`(^|[^\\p{L}])${esc(l.toLowerCase())}(?=$|[^\\p{L}])`, "u").test(all)));
+  const linked = doc.links.map((l) => l.replace(/\s*\(.*\)$/, "")).filter((l) => l.length > 2 && l.length <= 30 && !/^\d/.test(l) && l.toLowerCase() !== tl && concept(l) && has(all, l));
   const caps = {};
   for (const m of all.matchAll(/[a-z,;] ((?:[A-Z][a-z]+)(?: [A-Z][a-z]+){0,2})/g)) caps[m[1]] = (caps[m[1]] || 0) + 1;
   const count = (t) => (all.toLowerCase().match(new RegExp(esc(t.toLowerCase()), "g")) || []).length;
