@@ -1,9 +1,9 @@
 // Offline cache for the static app so mock mode works with no network. Same-origin GETs only:
 // API calls (Groq, Gemini) are cross-origin POSTs and always go straight to the network, never cached.
 // Network first, cache as fallback, so an online reload always gets fresh files. Bump VERSION when FILES changes.
-const VERSION = "tutee-v1.0.1";
+const VERSION = "tutee-v1.1.0";
 const FILES = [
-  "./", "index.html", "style.css", "app.js", "config.js", "topics.js", "provider.js", "turn.js", "tts.js", "jargon.js",
+  "./", "index.html", "style.css", "app.js", "config.js", "topics.js", "provider.js", "turn.js", "tts.js", "jargon.js", "sources.js",
   "asr/index.js", "asr/webspeech.js", "asr/groq-whisper.js", "modes/learn.js", "modes/teach.js", "modes/card.js",
   "topics/science.js", "topics/civic.js", "manifest.webmanifest", "icon.svg",
 ];

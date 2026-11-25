@@ -1,6 +1,7 @@
 // All model calls go through ask(task, ctx, cfg). Providers: groq | gemini | mock (no key, no network).
-// Tasks: pip (Teach move), answer (Learn cut-in), check (Learn check question), judge (rubric, temp 0), topic (outline + jargon).
-import { PHRASES, LANGS, PACK, mockTopic } from "./topics.js";
+// Tasks: pip (Teach move), answer (Learn cut-in), check (Learn check question), judge (rubric, temp 0), topic (outline + jargon),
+// deeper (split one idea into 2-4 sub-ideas).
+import { PHRASES, LANGS, LEVELS, mockTopic, validateTopic, cleanIdea, keywords } from "./topics.js";
 import { CONFIG } from "./config.js";
 
 export const DEFAULTS = { provider: "mock", groqModel: "openai/gpt-oss-20b", geminiModel: "gemini-flash-lite-latest", timeoutMs: 6000 };
@@ -10,38 +11,57 @@ export const DEFAULTS = { provider: "mock", groqModel: "openai/gpt-oss-20b", gem
 const langLine = (ctx) => `The student's words are raw speech-to-text, possibly mixed Hindi/English or with recognition slips; take them as is.
 Reply in the same language mix and script the student used. If unsure, use ${LANGS[ctx.lang || "en"].llm}. Spoken style: no markdown, no emoji, no lists.`;
 const outlineText = (ctx) => ctx.topic.outline.map((o, i) => `${i + 1}. ${o.idea}`).join("\n");
+// Level + focus picked on the home screen; ctx.topic for session tasks, ctx itself for the topic task.
+const levelLine = (ctx) => { const t = ctx.topic || ctx, L = LEVELS[t.level]; return `${L ? `The student is ${L.llm}.` : ""}${t.focus ? ` Their focus: "${t.focus}".` : ""}`; };
+// Pasted notes are the reference for Pip, checks and the judge when the topic was built from them.
+const notesLine = (ctx) => (ctx.topic?.notes ? `\nThe student's own study material is the reference (prefer it over general knowledge):\n"""${ctx.topic.notes.slice(0, 3000)}"""` : "");
 
 const PROMPTS = {
   pip: (ctx) => `You are ${CONFIG.persona}, ${CONFIG.learnerRole}. The student is teaching you "${ctx.topic.title}" out loud.
-Stay in character, never lecture, never give the answer. At most 2 short spoken sentences, no lists, no markdown.
+${levelLine(ctx)} Stay in character, never lecture, never give the answer. At most 2 short spoken sentences, no lists, no markdown.
 Make exactly ONE move:
 "flag" = point out one wrong or missing step (use the hidden outline), "why" = ask why, "example" = ask for a real-life example,
 "flaw" = repeat their idea back with one planted mistake for them to catch, "pop" = a quick question that tests depth.
 Hidden reference outline (never read it out):
-${outlineText(ctx)}
+${outlineText(ctx)}${notesLine(ctx)}
 ${langLine(ctx)}
 Return only JSON: {"say": "...", "move": "flag|why|example|flaw|pop"}`,
   answer: (ctx) => `You are ${CONFIG.persona}, ${CONFIG.tutorRole} teaching "${ctx.topic.title}" by voice. You were explaining this part:
 "${ctx.chunk.explain}"
-The student cut in with a question. Answer it in at most 3 short spoken sentences, plain words. If they ask you to repeat or go slower, re-say that part more simply. Do not ask whether to continue.
+The student cut in with a question. Answer it in at most 3 short spoken sentences, plain words. If they ask you to repeat or go slower, re-say that part more simply. If the question is about something else (in the topic or beyond it), still answer it briefly and honestly. Do not ask whether to continue.
+${levelLine(ctx)}${notesLine(ctx)}
 ${langLine(ctx)}
 Return only JSON: {"say": "..."}`,
   check: (ctx) => `You grade a student's spoken answer to a quick check question about "${ctx.topic.title}".
 Question: ${ctx.chunk.check}
 Reference: ${ctx.chunk.idea}
-Be lenient about wording and grammar, strict about the idea. ${langLine(ctx)}
+Be lenient about wording and grammar, strict about the idea; a half-right answer that contains the key point counts as correct. ${levelLine(ctx)}${notesLine(ctx)} ${langLine(ctx)}
 Return only JSON: {"correct": true|false, "say": "one short spoken sentence of feedback"}`,
-  judge: (ctx) => `You are a strict, fair examiner. Score ONLY the student's explanation of "${ctx.topic.title}" so far, using this fixed rubric:
-correct (0-10): no wrong facts; simple (0-10): plain words, terms explained; complete (0-10): coverage of the reference outline.
-Reference outline:
-${outlineText(ctx)}
+  // Partial credit: the model lists quoted claims with verdicts; normalizeJudge does the arithmetic (see there).
+  judge: (ctx) => `You are a fair examiner. Score the student's spoken explanation of "${ctx.topic.title}" so far. ${levelLine(ctx)}
+Give PARTIAL CREDIT. Break what the student said into short claims and quote each one with their exact words.
+Mark each claim "right", "partly" or "wrong" against the reference and accepted knowledge. Correct points beyond the outline are "right" too; also list them in "extra".
+Never mark the whole answer wrong because one part is wrong: credit what is right and deduct only for each error.
+Reference outline (number. idea):
+${outlineText(ctx)}${notesLine(ctx)}
 Jargon to watch: ${ctx.topic.jargon.join(", ")}
-Quote one short phrase of the student as evidence. gaps = outline ideas missing or wrong (short). vague = terms or claims used without explanation.
-Return only JSON: {"correct": n, "simple": n, "complete": n, "evidence": "...", "gaps": ["..."], "vague": ["..."]}`,
-  topic: (ctx) => `Make study material for the topic "${ctx.title}" for ${PACK.audience}. ${langLine(ctx)}
+Scores 0-10: correct = share of claims that are right (never 0 if any claim is right); simple = plain words, terms explained; complete = outline coverage, half credit for partly covered ideas.
+covered = outline numbers fully explained; partly = numbers half explained. gaps = outline ideas missing or wrong (short). vague = terms or claims used without explanation.
+Return only JSON: {"claims": [{"quote": "exact student words", "verdict": "right|partly|wrong", "fix": "short correction if not right"}], "covered": [n], "partly": [n], "extra": ["..."], "correct": n, "simple": n, "complete": n, "evidence": "exact quote of the clearest right part", "gaps": ["..."], "vague": ["..."]}`,
+  topic: (ctx) => `Make a spoken lesson on "${ctx.title}". ${levelLine(ctx) || "The student is a school student in India."} ${langLine(ctx)}
+Decide how many key ideas it needs: 4 for a narrow topic, up to 10 for a broad one${ctx.focus ? ", shaped by the focus" : ""}.${ctx.notes ? `
+Build everything ONLY from the study material below; do not add facts that are not in it.
+Material:
+"""${ctx.notes.slice(0, 12000)}"""` : ""}
 Return only JSON: {"title": "...", "jargon": [6-8 key technical terms, lowercase, in the student's script],
-"outline": [exactly 5 objects in teaching order: {"idea": "one-line key idea", "explain": "2-3 plain spoken sentences",
+"hook": "one real-life hook that makes the topic matter, 1-2 sentences", "related": [3 short titles of related topics to study next],
+"outline": [4-10 objects in teaching order: {"idea": "one-line key idea", "explain": "2-3 plain spoken sentences",
 "alt": "the same idea explained another way, with an everyday analogy, 2 sentences", "check": "one quick question", "answer": ["2-4 keywords a right answer contains"]}]}`,
+  deeper: (ctx) => `You are ${CONFIG.persona}, ${CONFIG.tutorRole} teaching "${ctx.topic.title}" by voice. ${levelLine(ctx)}
+The student asked to go deeper into this idea: "${ctx.chunk.idea}" (you said: "${ctx.chunk.explain}").
+Split it into 2-4 smaller sub-ideas that add real depth, in teaching order, without repeating what was said.${notesLine(ctx)}
+${langLine(ctx)}
+Return only JSON: {"ideas": [2-4 objects: {"idea": "one line", "explain": "2-3 plain spoken sentences", "alt": "another way, 2 sentences", "check": "one quick question", "answer": ["2-4 keywords"]}]}`,
 };
 
 // What the model sees as the conversation for each task.
@@ -49,9 +69,11 @@ function messagesFor(task, ctx) {
   if (task === "pip") return [...(ctx.history || []).slice(-12), { role: "user", content: ctx.text }];
   if (task === "judge") return [{ role: "user", content: `Student's turns so far:\n${ctx.turns.map((t, i) => `${i + 1}. ${t}`).join("\n")}` }];
   if (task === "topic") return [{ role: "user", content: ctx.title }];
+  if (task === "deeper") return [{ role: "user", content: "go deeper" }];
   return [{ role: "user", content: ctx.text }];
 }
-const TEMP = { pip: 0.7, answer: 0.5, check: 0, judge: 0, topic: 0.4 };
+const TEMP = { pip: 0.7, answer: 0.5, check: 0, judge: 0, topic: 0.4, deeper: 0.4 };
+const MAXTOK = { topic: 4000, deeper: 2000 }; // a 10-idea outline needs more room than one reply
 
 // ---------- errors: every failure becomes one ApiError kind with a plain message ----------
 // kind: auth | rate | timeout | offline | network | server | bad
@@ -139,10 +161,10 @@ export function mockReason(cfg) {
 export async function ask(task, ctx, cfg = DEFAULTS, onFallback = () => {}) {
   if (isMock(cfg)) return MOCK[task](ctx);
   const ctl = new AbortController();
-  const to = setTimeout(() => ctl.abort(), task === "topic" ? 20000 : cfg.timeoutMs || DEFAULTS.timeoutMs);
+  const to = setTimeout(() => ctl.abort(), task === "topic" || task === "deeper" ? 25000 : cfg.timeoutMs || DEFAULTS.timeoutMs);
   try {
     let raw;
-    try { raw = await providers[cfg.provider]({ system: PROMPTS[task](ctx), messages: messagesFor(task, ctx), temperature: TEMP[task] }, cfg, ctl.signal); }
+    try { raw = await providers[cfg.provider]({ system: PROMPTS[task](ctx), messages: messagesFor(task, ctx), temperature: TEMP[task], maxTokens: MAXTOK[task] }, cfg, ctl.signal); }
     catch (e) { if (!e.salvage) throw e; raw = e.salvage; }
     try { return CLEAN[task](parseJSON(raw), ctx); } catch (e) { throw new ApiError("bad", e.message); }
   } catch (e) {
@@ -187,11 +209,32 @@ const strList = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(String).filter(
 const needSay = (o) => { if (typeof o.say !== "string" || !o.say.trim()) throw new Error("no say"); return o.say.trim(); };
 const MOVES = ["flag", "why", "example", "flaw", "pop"];
 
-export function normalizeJudge(o) {
+// Model output -> scores. With quoted claims, the code (not the model) sets correct: R = right + half of partly,
+// W = wrong + half of partly, correct = 10*R/(R+W), at least 2 when anything right was said, 0 only when nothing was.
+// Quotes must really be in the student's words, else that claim is dropped as invented evidence.
+const norm = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+export function normalizeJudge(o, ctx = {}) {
   if (!o || typeof o !== "object") throw new Error("judge not an object");
-  if (!["correct", "simple", "complete"].some((k) => k in o)) throw new Error("judge missing scores");
-  return { correct: clamp10(o.correct), simple: clamp10(o.simple), complete: clamp10(o.complete),
-    evidence: String(o.evidence || ""), gaps: strList(o.gaps), vague: strList(o.vague ?? o.hand_waved) };
+  if (!["correct", "simple", "complete", "claims"].some((k) => k in o)) throw new Error("judge missing scores");
+  const said = norm((ctx.turns || []).join(" "));
+  const inSaid = (q) => !said || said.includes(norm(q));
+  const claims = (Array.isArray(o.claims) ? o.claims : []).filter((c) => c && typeof c.quote === "string" && norm(c.quote)
+    && ["right", "partly", "wrong"].includes(c.verdict) && inSaid(c.quote));
+  const n = (v) => claims.filter((c) => c.verdict === v).length;
+  const R = n("right") + n("partly") / 2, W = n("wrong") + n("partly") / 2;
+  const correct = claims.length ? (R ? Math.max(2, Math.round((10 * R) / (R + W))) : 0) : clamp10(o.correct);
+  const extra = strList(o.extra);
+  const N = ctx.topic?.outline?.length || 0;
+  const nums = (v) => [...new Set((Array.isArray(v) ? v : []).map(Number).filter((k) => Number.isInteger(k) && k >= 1 && k <= N))];
+  let complete = clamp10(o.complete);
+  if (N && (Array.isArray(o.covered) || Array.isArray(o.partly))) {
+    const full = nums(o.covered), half = nums(o.partly).filter((k) => !full.includes(k));
+    complete = Math.min(10, Math.round((10 * (full.length + half.length / 2 + Math.min(2, extra.length) / 2)) / N));
+  }
+  const right = claims.find((c) => c.verdict === "right");
+  const evidence = o.evidence && inSaid(o.evidence) ? String(o.evidence) : right ? right.quote : claims.length ? "" : String(o.evidence || "");
+  const errors = claims.filter((c) => c.verdict !== "right").map((c) => ({ quote: c.quote, fix: String(c.fix || "") })).slice(0, 5);
+  return { correct, simple: clamp10(o.simple), complete, evidence, gaps: strList(o.gaps), vague: strList(o.vague ?? o.hand_waved), extra, errors };
 }
 export const meterFrom = (j) => Math.round(((j.correct + j.simple + j.complete) / 30) * 100);
 
@@ -199,12 +242,12 @@ const CLEAN = {
   pip: (o) => ({ say: needSay(o), move: MOVES.includes(o.move) ? o.move : "why" }),
   answer: (o) => ({ say: needSay(o) }),
   check: (o) => ({ correct: o.correct === true || o.correct === "true", say: typeof o.say === "string" ? o.say : "" }),
-  judge: (o) => normalizeJudge(o),
-  topic: (o, ctx) => {
-    const outline = (o.outline || []).filter((x) => x && x.idea && x.explain).slice(0, 5)
-      .map((x) => ({ idea: x.idea, explain: x.explain, alt: x.alt || x.explain, check: x.check || `Explain: ${x.idea}`, answer: strList(x.answer) }));
-    if (outline.length < 3) throw new Error("outline too short");
-    return { title: o.title || ctx.title, jargon: strList(o.jargon).slice(0, 8).map((t) => t.toLowerCase()), outline };
+  judge: (o, ctx) => normalizeJudge(o, ctx),
+  topic: (o, ctx) => validateTopic(o, ctx.title), // 4-10 clean ideas or throw -> fallback
+  deeper: (o) => {
+    const ideas = (Array.isArray(o.ideas) ? o.ideas : []).map(cleanIdea).filter(Boolean).slice(0, 4);
+    if (ideas.length < 2) throw new Error("need 2+ sub-ideas");
+    return { ideas };
   },
 };
 
@@ -217,6 +260,13 @@ export function coverage(text, outline) {
   return outline.map((o) => { const k = words(o.idea).filter((w) => !STOP.has(w)); const hit = k.filter((w) => said.has(w)).length; return hit >= Math.min(2, k.length); });
 }
 const P = (ctx) => PHRASES[ctx.lang || "en"] || PHRASES.en;
+const splitS = (t) => (String(t).match(/[^.!?।]+[.!?।]*/g) || []).map((s) => s.trim()).filter((s) => s.length > 15);
+// Student sentences that hit no outline idea but share 2+ words with the topic's own text: credit, not ignored.
+function extraPoints(all, topic) {
+  const pool = new Set(words(topic.outline.map((o) => [o.explain, o.alt, ...(o.more || [])].join(" ")).join(" ")).filter((w) => !STOP.has(w)));
+  return all.split(/[.?!।]+/).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 4)
+    .filter((s) => !coverage(s, topic.outline).some(Boolean) && words(s).filter((w) => !STOP.has(w) && pool.has(w)).length >= 2).slice(0, 2);
+}
 
 export const MOCK = {
   pip(ctx) {
@@ -241,6 +291,11 @@ export const MOCK = {
     if (/slow|again|repeat|phir|dobara|फिर/.test(q)) return { say: ctx.chunk.explain };
     if (/example|udaharan|उदाहरण|real/.test(q)) return { say: ctx.chunk.alt };
     if (/why|kyun|क्यों|how|kaise/.test(q)) return { say: `${P(ctx).goodQ} ${ctx.chunk.alt}` };
+    // Off-outline question: answer with the topic sentence that shares the most words with it.
+    const qk = words(q).filter((w) => !STOP.has(w));
+    const pool = ctx.topic.outline.flatMap((o) => [...splitS(o.explain), ...splitS(o.alt), ...(o.more || [])]);
+    const best = pool.map((s) => [s, qk.filter((w) => s.toLowerCase().includes(w)).length]).sort((a, b) => b[1] - a[1])[0];
+    if (best?.[1]) return { say: best[0] };
     return { say: `${P(ctx).inShort} ${ctx.chunk.idea}` };
   },
   check(ctx) {
@@ -255,14 +310,26 @@ export const MOCK = {
     const sentences = all.split(/[.?!]+/).filter((s) => s.trim());
     const avgLen = sentences.length ? all.split(/\s+/).length / sentences.length : 0;
     const vague = (ctx.vague || []).slice(0, 5);
+    const extra = extraPoints(all, ctx.topic);
     return {
-      correct: Math.min(10, 4 + covered + (/ not /i.test(all) ? 0 : 1)),
+      correct: Math.min(10, 4 + covered + extra.length + (/ not /i.test(all) ? 0 : 1)),
       simple: Math.max(0, Math.min(10, (avgLen <= 18 ? 9 : 6) - vague.length)),
-      complete: Math.round((covered / ctx.topic.outline.length) * 10),
+      complete: Math.min(10, Math.round(((covered + extra.length / 2) / ctx.topic.outline.length) * 10)),
       evidence: (sentences.at(-1) || "").trim().slice(0, 90),
       gaps: ctx.topic.outline.filter((_, i) => !cov[i]).map((o) => o.idea).slice(0, 3),
-      vague,
+      vague, extra, errors: [],
     };
   },
   topic: (ctx) => mockTopic(ctx.title),
+  // Go deeper with no key: the idea's leftover source sentences become sub-ideas; else two generic angles.
+  deeper(ctx) {
+    const c = ctx.chunk, more = c.more || [];
+    const mk = (idea, explain) => ({ idea, explain, alt: explain, check: `Can you explain this: ${idea}`, answer: keywords(idea) });
+    if (more.length >= 2) {
+      const groups = [];
+      for (let i = 0; i < more.length && groups.length < 4; i += 2) groups.push(more.slice(i, i + 2));
+      if (groups.length >= 2 || groups[0].length === 2) return { ideas: (groups.length >= 2 ? groups : groups[0].map((s) => [s])).map((g) => mk(g[0].length > 160 ? g[0].slice(0, 157) + "…" : g[0], g.join(" "))) };
+    }
+    return { ideas: [mk(`${c.idea} An example`, c.alt), mk(`${c.idea} Why it matters`, `${P(ctx).inShort} ${c.idea} The rest of ${ctx.topic.title} builds on this.`)] };
+  },
 };
