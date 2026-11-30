@@ -1,4 +1,4 @@
-import { TOPICS, PHRASES, LANGS, LEVELS, DEFAULT_LEVEL, mockTopic, localTopic } from "./topics.js";
+import { TOPICS, PHRASES, LANGS, LEVELS, BOARDS, DEFAULT_LEVEL, mockTopic, localTopic } from "./topics.js";
 import { wikiTopic, notesTopic } from "./sources.js";
 import { fetchImages } from "./images.js";
 import { ask as rawAsk, isMock, mockReason, testConnection, DEFAULTS } from "./provider.js";
@@ -21,14 +21,15 @@ if (new URLSearchParams(location.search).has("mute")) cfg.mute = true;
 
 const S = { sid: 0, mode: null, lang: "en", topic: null, session: null, asr: null, turn: null, waiter: null, queue: [], busy: false, resultAt: 0, last: null };
 const ask = (task, ctx) => rawAsk(task, ctx, cfg, (msg) => { toast(msg); updateMockNotice(); });
-const P = () => PHRASES[S.lang];
+const P = () => PHRASES[S.lang] || PHRASES.en;
 const curLang = () => document.querySelector("input[name=lang]:checked")?.value || "en";
 const curLevel = () => document.querySelector("input[name=level]:checked")?.value || DEFAULT_LEVEL;
+const curBoard = () => (LEVELS[curLevel()]?.school ? $("#board").value : "");
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33) ^ t.charCodeAt(i); return (h >>> 0).toString(36); };
 const link = (href, text) => { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = text; return a; };
 
 function show(view) {
-  const swap = () => { for (const v of ["home", "session", "clarity"]) $("#" + v).hidden = v !== view; document.body.dataset.view = view; reveal($("#" + view)); };
+  const swap = () => { for (const v of ["landing", "home", "choose", "session", "clarity"]) $("#" + v).hidden = v !== view; document.body.dataset.view = view; window.scrollTo(0, 0); reveal($("#" + view)); };
   if (document.startViewTransition && document.body.dataset.view !== view) return void document.startViewTransition(swap);
   swap(); const el = $("#" + view); el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter");
 }
@@ -188,6 +189,24 @@ function renderTopics() {
     return b;
   }));
 }
+function renderLangs() {
+  $("#langOptions").replaceChildren(...Object.entries(LANGS).map(([k, L]) => {
+    const l = document.createElement("label"); l.className = "pill lang-pill"; l.lang = k === "hinglish" ? "en" : k;
+    l.innerHTML = `<input type="radio" name="lang" value="${k}" ${k === "en" ? "checked" : ""}> `;
+    const n = document.createElement("span"); n.className = "native"; n.textContent = L.native; l.append(n);
+    if (L.native !== L.label) { const e = document.createElement("small"); e.textContent = L.label; l.append(e); }
+    return l;
+  }));
+  $("#langMarquee").replaceChildren(...[0, 1].flatMap(() => Object.values(LANGS).filter((L) => L.native !== "Hinglish").map((L) => { const sp = document.createElement("span"); sp.textContent = L.native; return sp; })));
+  $("#board").replaceChildren(...BOARDS.map((b) => new Option(b.label, b.id)));
+}
+function syncBoard() { $("#boardField").hidden = !LEVELS[curLevel()]?.school; }
+function toMode() {
+  const typed = $("#customTopic").value.trim();
+  if (!typed && !$("#notes").value.trim()) { toast("Type a topic, or tap a suggestion."); $("#customTopic").focus(); return; }
+  $("#chooseTopic").textContent = typed || "your notes";
+  show("choose");
+}
 function renderLevels() {
   $("#levelOptions").replaceChildren(...Object.entries(LEVELS).map(([k, L]) => {
     const l = document.createElement("label"); l.className = "pill";
@@ -198,7 +217,7 @@ function renderLevels() {
 const demoKey = (t, lang) => Object.keys(TOPICS).find((k) => [k, TOPICS[k].title, localTopic(k, lang).title].some((x) => x.toLowerCase() === t));
 
 async function preparing(label, work) {
-  $("#prepWhat").textContent = label; $("#preparing").hidden = false; reveal($("#home"));
+  $("#prepWhat").textContent = label; $("#preparing").hidden = false;
   $("#preparing").scrollIntoView({ block: "nearest", behavior: reduced.matches ? "auto" : "smooth" });
   try { return (await Promise.all([work(), new Promise((r) => setTimeout(r, 300))]))[0]; }
   finally { $("#preparing").hidden = true; }
@@ -207,10 +226,10 @@ async function preparing(label, work) {
 async function resolveTopic(lang) {
   const typed = $("#customTopic").value.trim(), focus = $("#focus").value.trim(), notes = $("#notes").value.trim(), level = curLevel();
   if (!typed && !notes) { toast("Type a topic, or tap a suggestion."); $("#customTopic").focus(); return null; }
-  const meta = { level, focus, ...(notes ? { notes } : {}) };
+  const board = curBoard(), meta = { level, focus, ...(board ? { board } : {}), ...(notes ? { notes } : {}) };
   const key = demoKey(typed.toLowerCase(), lang);
   if (key && !notes && (isMock(cfg) || (level === DEFAULT_LEVEL && !focus))) return { ...localTopic(key, lang), ...meta };
-  const k = `tutee.topic.${lang}.${level}.${focus.toLowerCase()}.${typed.toLowerCase()}${notes ? `.n${hash(notes)}` : ""}`;
+  const k = `tutee.topic.${lang}.${level}.${board}.${focus.toLowerCase()}.${typed.toLowerCase()}${notes ? `.n${hash(notes)}` : ""}`;
   try { const c = JSON.parse(store.get(k)); if (c?.outline && (c.src === "llm" || isMock(cfg))) return c; } catch {}
   return preparing(typed ? `“${typed}” · ${LEVELS[level].label}${focus ? ` · ${focus}` : ""}` : "From your notes", async () => {
     let t = null;
@@ -282,7 +301,7 @@ async function start(mode) {
   sourceLine(topic); $("#topicFig").hidden = true; $("#topicFig").replaceChildren();
   $("#deeperBtn").hidden = $("#skipBtn").hidden = mode !== "learn";
   loadImages(topic, lang, sid);
-  document.documentElement.lang = lang === "hi" ? "hi" : "en";
+  document.documentElement.lang = lang === "hinglish" ? "en" : lang;
   $("#log").replaceChildren(); $("#live").textContent = ""; $("#heardNote").hidden = true; $("#judgeLine").hidden = true;
   $("#sessionTitle").textContent = `${mode === "learn" ? "Learn" : "Teach"}: ${topic.title}`;
   $("#meterLabel").textContent = mode === "learn" ? "Progress" : "Understanding";
@@ -346,7 +365,7 @@ function fillVoices() {
   sel.value = list.some((v) => v.voiceURI === cfg.voice) ? cfg.voice : "";
 }
 const PREVIEW = { en: `Hi, I'm ${CONFIG.persona}. Shall we learn something new today? It takes about 5 minutes.`, hi: `नमस्ते, मैं ${CONFIG.persona} हूँ। आज कुछ नया सीखें?`, hinglish: `Hi, main ${CONFIG.persona} hoon. Aaj kuch naya seekhein?` };
-$("#previewVoice").onclick = () => tts.speak(PREVIEW[curLang()], LANGS[curLang()].tts, false, $("#voice").value);
+$("#previewVoice").onclick = () => tts.speak(PREVIEW[curLang()] || PREVIEW.en, LANGS[curLang()].tts, false, $("#voice").value);
 if (typeof speechSynthesis !== "undefined") speechSynthesis.addEventListener?.("voiceschanged", () => { if ($("#settings").open) fillVoices(); });
 function closeSettings(value) {
   const d = $("#settings"); if (d.classList.contains("closing")) return;
@@ -398,8 +417,11 @@ function applyConfig() {
 
 applyConfig();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
-renderTopics(); renderLevels(); updateMockNotice(); show("home"); setState("idle");
+renderLangs(); renderTopics(); renderLevels(); syncBoard(); updateMockNotice(); show("landing"); setState("idle"); demo();
 document.querySelectorAll("input[name=lang]").forEach((r) => r.addEventListener("change", renderTopics));
+document.querySelectorAll("input[name=level]").forEach((r) => r.addEventListener("change", syncBoard));
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); show(b.dataset.go); }));
+$("#toMode").onclick = toMode;
 document.querySelector("[data-open-settings]").onclick = openSettings;
 $("#typeInstead").onclick = () => $("#say").focus();
 if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices();
@@ -407,7 +429,7 @@ $("#openSettings").onclick = openSettings;
 $("#sayTopic").onclick = sayTopic;
 $("#startLearn").onclick = () => start("learn");
 $("#startTeach").onclick = () => start("teach");
-$("#customTopic").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("#startLearn").disabled) start(CONFIG.features.learn ? "learn" : "teach"); });
+$("#customTopic").addEventListener("keydown", (e) => { if (e.key === "Enter") toMode(); });
 $("#notes").addEventListener("input", () => ($("#notesCount").textContent = $("#notes").value.length.toLocaleString("en-IN")));
 const learnSays = (t) => () => { if (S.mode !== "learn" || !S.session) return; bargeIn(); onTurn(t); };
 $("#deeperBtn").onclick = learnSays("go deeper");
@@ -439,3 +461,19 @@ const release = () => {
 };
 hold.addEventListener("pointerup", release);
 hold.addEventListener("pointercancel", release);
+
+function demo() {
+  const lines = [["pip", "Plants make their own food. They take in sunlight, water and carbon dioxide…"], ["you", "Wait, how does the water get to the leaf?"],
+    ["pip", "Good question. Roots pull it up through thin tubes called xylem. Shall I carry on?"], ["you", "Yes. And the oxygen comes out of the leaf?"],
+    ["pip", "Exactly, through tiny pores called stomata. Quick check: what goes in through them?"]];
+  const log = $("#demoLog"); let i = 0;
+  const add = () => { const [who, t] = lines[i++], li = document.createElement("li"); li.className = `demo-msg ${who}`; li.textContent = t; log.append(li); };
+  add(); add();
+  const step = () => {
+    if ($("#landing").hidden) return setTimeout(step, 1500);
+    if (i === lines.length) { log.replaceChildren(); i = 0; }
+    add();
+    setTimeout(step, reduced.matches ? 4000 : 2600);
+  };
+  setTimeout(step, 2600);
+}

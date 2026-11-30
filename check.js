@@ -304,7 +304,7 @@ const ok = (name) => console.log("ok -", name);
   const { providers } = await import("./provider.js");
   const real = providers.groq;
   providers.groq = async () => JSON.stringify({ title: "Stars", jargon: ["fusion"], outline: Array.from({ length: 6 }, (_, i) => idea(i)), related: ["Sun"] });
-  assert.equal((await ask("topic", { title: "stars", lang: "en", level: "6-8" }, { provider: "groq", groqKey: "k" })).outline.length, 6, "LLM decides 6");
+  assert.equal((await ask("topic", { title: "stars", lang: "en", level: "7" }, { provider: "groq", groqKey: "k" })).outline.length, 6, "LLM decides 6");
   providers.groq = async () => JSON.stringify({ title: "Stars", outline: [{ idea: "...", explain: "..." }] });
   let note = ""; const fb = await ask("topic", { title: "stars", lang: "en" }, { provider: "groq", groqKey: "k" }, (m) => (note = m));
   assert.ok(fb.mock && note.includes("couldn't read"), "junk -> generic fallback");
@@ -322,7 +322,7 @@ const ok = (name) => console.log("ok -", name);
   const doc = parseWiki(raw);
   assert.equal(doc.source.url, "https://en.wikipedia.org/wiki/Black_hole");
   assert.ok(!doc.sections.some((s) => /references|see also/i.test(s.heading)));
-  const t = buildOutline(doc, { level: "9-12", lang: "en" });
+  const t = buildOutline(doc, { level: "10", lang: "en" });
   assert.ok(t.outline.length >= 4 && t.outline.length <= 8, "4..maxIdeas ideas");
   assert.equal(t.outline[0].answer[0], "gravity", "first check blanks a jargon term");
   assert.ok(t.outline[0].check.startsWith('Fill the gap: "') && t.outline[0].check.includes("blank") && !t.outline[0].check.includes("gravity"));
@@ -330,7 +330,7 @@ const ok = (name) => console.log("ok -", name);
   assert.deepEqual(t.related, ["Astronomical body", "Gravity", "Light"], "related = links in the intro, in order");
   assert.equal(t.source.kind, "wikipedia");
   for (const o of t.outline) assert.ok(!/\(|\[\d/.test(o.explain), "parentheses and citation marks stripped");
-  assert.ok(sentences(buildOutline(doc, { level: "6-8" }).outline[0].explain).length === 2 && sentences(buildOutline(doc, { level: "expert" }).outline[0].explain).length === 3, "level sets chunk size");
+  assert.ok(sentences(buildOutline(doc, { level: "7" }).outline[0].explain).length === 2 && sentences(buildOutline(doc, { level: "expert" }).outline[0].explain).length === 3, "level sets chunk size");
   assert.deepEqual(buildOutline(doc), buildOutline(doc), "deterministic");
   assert.deepEqual(splitSections("Intro line that is long enough to keep here.\n== A ==\nText one.\n=== Sub ===\nText two.\n== References ==\nx."), { intro: ["Intro line that is long enough to keep here."], sections: [{ heading: "A", text: "Text one.\nText two.\n" }] });
   const urls = [];
@@ -358,7 +358,7 @@ When droplets join and get heavy, they fall as rain, snow or hail. This is calle
 
 Collection
 Rain water collects in rivers, lakes and underground. Then the Sun heats it again and the cycle repeats.`;
-  const t = notesTopic(notes, "", { level: "6-8" });
+  const t = notesTopic(notes, "", { level: "7" });
   assert.equal(t.title, "The Water Cycle"); assert.equal(t.source.kind, "notes");
   assert.equal(t.outline.length, 4, "one idea per notes section");
   assert.ok(t.outline.every((o) => notes.includes(o.explain.split(". ")[0])), "explanations come from the notes text");
@@ -367,8 +367,8 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   const { providers } = await import("./provider.js");
   const real = providers.groq; let sys = "";
   providers.groq = async ({ system }) => { sys = system; return '{"correct":5,"simple":5,"complete":5}'; };
-  await ask("judge", { topic: { ...t, notes, level: "6-8" }, lang: "en", text: "x", turns: ["water goes up"], vague: [] }, { provider: "groq", groqKey: "k" });
-  assert.ok(sys.includes("own study material") && sys.includes("Condensation") && sys.includes("Class 6-8"), "judge reference = notes, level line");
+  await ask("judge", { topic: { ...t, notes, level: "7" }, lang: "en", text: "x", turns: ["water goes up"], vague: [] }, { provider: "groq", groqKey: "k" });
+  assert.ok(sys.includes("own study material") && sys.includes("Condensation") && sys.includes("Class 7"), "judge reference = notes, level line");
   providers.groq = real;
   ok("notes topics");
 }

@@ -39,13 +39,24 @@ export function mockTopic(title) {
   };
 }
 
+const grade = (n) => ({ label: `Class ${n}`, school: true, llm: `a Class ${n} school student in India (age ${n + 5}-${n + 6})${n <= 8 ? ": very simple words, everyday examples" : n >= 10 ? ", board-exam level" : ""}`, sentences: n <= 8 ? 2 : 3, maxIdeas: n <= 6 ? 5 : n <= 8 ? 6 : 8 });
 export const LEVELS = {
-  "6-8": { label: "Class 6-8", llm: "a Class 6-8 school student in India (age 11-14): very simple words, everyday examples", sentences: 2, maxIdeas: 6 },
-  "9-12": { label: "Class 9-12", llm: "a Class 9-12 school student in India (age 14-18), board-exam level", sentences: 3, maxIdeas: 8 },
+  ...Object.fromEntries([5, 6, 7, 8, 9, 10, 11, 12].map((n) => [String(n), grade(n)])),
   college: { label: "College", llm: "a college undergraduate: correct terms, some depth", sentences: 3, maxIdeas: 9 },
   expert: { label: "Expert", llm: "an expert who wants precise, detailed, technical depth", sentences: 3, maxIdeas: 10 },
 };
-export const DEFAULT_LEVEL = "9-12";
+export const DEFAULT_LEVEL = "10";
+
+export const BOARDS = [
+  ["cbse", "CBSE"], ["cisce", "ICSE / ISC (CISCE)"], ["nios", "NIOS"], ["ib", "IB"], ["cambridge", "Cambridge (IGCSE / A Level)"],
+  ["ap", "Andhra Pradesh (BSEAP / BIEAP)"], ["as", "Assam (SEBA / AHSEC)"], ["br", "Bihar (BSEB)"], ["cg", "Chhattisgarh (CGBSE)"],
+  ["ga", "Goa (GBSHSE)"], ["gj", "Gujarat (GSEB)"], ["hr", "Haryana (BSEH)"], ["hp", "Himachal Pradesh (HPBOSE)"],
+  ["jk", "Jammu & Kashmir (JKBOSE)"], ["jh", "Jharkhand (JAC)"], ["ka", "Karnataka (KSEAB)"], ["kl", "Kerala (KBPE / DHSE)"],
+  ["mp", "Madhya Pradesh (MPBSE)"], ["mh", "Maharashtra (MSBSHSE)"], ["mn", "Manipur (BOSEM / COHSEM)"], ["ml", "Meghalaya (MBOSE)"],
+  ["mz", "Mizoram (MBSE)"], ["nl", "Nagaland (NBSE)"], ["od", "Odisha (BSE / CHSE)"], ["pb", "Punjab (PSEB)"], ["rj", "Rajasthan (RBSE)"],
+  ["sk", "Sikkim (CBSE-affiliated)"], ["tn", "Tamil Nadu (State Board)"], ["ts", "Telangana (BSE / TSBIE)"], ["tr", "Tripura (TBSE)"],
+  ["up", "Uttar Pradesh (UPMSP)"], ["uk", "Uttarakhand (UBSE)"], ["wb", "West Bengal (WBBSE / WBCHSE)"], ["other", "Other / not sure"],
+].map(([id, label]) => ({ id, label }));
 
 const STOPW = new Set("that this with from they them their there what when which into your have about does just like then than also only very much some each make makes used were been being will would could should these those other such more most over under after before because while where whose here".split(" "));
 export const keywords = (s, n = 3) => [...new Set((String(s).toLowerCase().match(/[\p{L}\p{M}][\p{L}\p{M}\p{N}-]{3,}/gu) || []).filter((w) => !STOPW.has(w)))]
@@ -75,10 +86,32 @@ export function validateTopic(o, fallbackTitle = "", { min = 4, max = 10 } = {})
   return { title, jargon, outline, hook: str(o.hook, 10, 400), related: list(o.related, 3, 80).filter((r) => r.toLowerCase() !== title.toLowerCase()) };
 }
 
+const L = (label, native, asr, wiki, script) => ({ label, native, asr, tts: asr, wiki, llm: `${label} in ${script} script` });
 export const LANGS = {
-  en: { label: "English", asr: "en-IN", tts: "en-IN", llm: "English" },
-  hi: { label: "Hindi", asr: "hi-IN", tts: "hi-IN", llm: "Hindi in Devanagari script" },
-  hinglish: { label: "Hinglish", asr: "en-IN", tts: "en-IN", llm: "Hinglish (Hindi and English mixed, in Roman script), the same mix the student uses" },
+  en: { label: "English", native: "English", asr: "en-IN", tts: "en-IN", wiki: "en", llm: "English" },
+  hi: { label: "Hindi", native: "हिन्दी", asr: "hi-IN", tts: "hi-IN", wiki: "hi", llm: "Hindi in Devanagari script" },
+  hinglish: { label: "Hinglish", native: "Hinglish", asr: "en-IN", tts: "en-IN", wiki: "en", llm: "Hinglish (Hindi and English mixed, in Roman script), the same mix the student uses" },
+  bn: L("Bengali", "বাংলা", "bn-IN", "bn", "Bengali"),
+  te: L("Telugu", "తెలుగు", "te-IN", "te", "Telugu"),
+  mr: L("Marathi", "मराठी", "mr-IN", "mr", "Devanagari"),
+  ta: L("Tamil", "தமிழ்", "ta-IN", "ta", "Tamil"),
+  ur: L("Urdu", "اردو", "ur-IN", "ur", "Perso-Arabic (Nastaliq)"),
+  gu: L("Gujarati", "ગુજરાતી", "gu-IN", "gu", "Gujarati"),
+  kn: L("Kannada", "ಕನ್ನಡ", "kn-IN", "kn", "Kannada"),
+  ml: L("Malayalam", "മലയാളം", "ml-IN", "ml", "Malayalam"),
+  or: L("Odia", "ଓଡ଼ିଆ", "or-IN", "or", "Odia"),
+  pa: L("Punjabi", "ਪੰਜਾਬੀ", "pa-IN", "pa", "Gurmukhi"),
+  as: L("Assamese", "অসমীয়া", "as-IN", "as", "Assamese (Bengali-Assamese)"),
+  mai: L("Maithili", "मैथिली", "hi-IN", "mai", "Devanagari"),
+  sat: L("Santali", "ᱥᱟᱱᱛᱟᱲᱤ", "hi-IN", "sat", "Ol Chiki"),
+  ks: L("Kashmiri", "کٲشُر", "ur-IN", "ks", "Perso-Arabic"),
+  ne: L("Nepali", "नेपाली", "ne-NP", "ne", "Devanagari"),
+  sd: L("Sindhi", "سنڌي", "ur-IN", "sd", "Perso-Arabic"),
+  kok: L("Konkani", "कोंकणी", "mr-IN", "gom", "Devanagari"),
+  doi: L("Dogri", "डोगरी", "hi-IN", "en", "Devanagari"),
+  mni: L("Manipuri", "ꯃꯩꯇꯩꯂꯣꯟ", "bn-IN", "mni", "Meitei Mayek"),
+  brx: L("Bodo", "बड़ो", "hi-IN", "en", "Devanagari"),
+  sa: L("Sanskrit", "संस्कृतम्", "hi-IN", "sa", "Devanagari"),
 };
 
 export const PHRASES = {

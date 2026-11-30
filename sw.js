@@ -1,8 +1,8 @@
-const VERSION = "tutee-v1.1.2";
+const VERSION = "tutee-v1.2.0";
 const FILES = [
   "./", "index.html", "style.css", "app.js", "config.js", "topics.js", "provider.js", "turn.js", "tts.js", "jargon.js", "sources.js", "images.js",
   "asr/index.js", "asr/webspeech.js", "asr/groq-whisper.js", "modes/learn.js", "modes/teach.js", "modes/card.js",
-  "topics/science.js", "topics/civic.js", "manifest.webmanifest", "icon.svg",
+  "topics/science.js", "topics/civic.js", "manifest.webmanifest", "icon.svg", "fonts/inter-tight.woff2", "fonts/krona-one.woff2",
 ];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));

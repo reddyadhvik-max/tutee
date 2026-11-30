@@ -1,12 +1,12 @@
-import { PHRASES, LANGS, LEVELS, mockTopic, validateTopic, cleanIdea, keywords } from "./topics.js";
+import { PHRASES, LANGS, LEVELS, BOARDS, mockTopic, validateTopic, cleanIdea, keywords } from "./topics.js";
 import { CONFIG } from "./config.js";
 
 export const DEFAULTS = { provider: "mock", groqModel: "openai/gpt-oss-20b", geminiModel: "gemini-flash-lite-latest", timeoutMs: 6000 };
 
 const langLine = (ctx) => `The student's words are raw speech-to-text, possibly mixed Hindi/English or with recognition slips; take them as is.
-Reply in the same language mix and script the student used. If unsure, use ${LANGS[ctx.lang || "en"].llm}. Spoken style: no markdown, no emoji, no lists.`;
+${!ctx.lang || ctx.lang === "en" || ctx.lang === "hinglish" ? `Reply in the same language mix and script the student used. If unsure, use ${(LANGS[ctx.lang] || LANGS.en).llm}.` : `Reply in ${LANGS[ctx.lang].llm}, the language the student chose; keep technical terms they use as is.`} Spoken style: no markdown, no emoji, no lists.`;
 const outlineText = (ctx) => ctx.topic.outline.map((o, i) => `${i + 1}. ${o.idea}`).join("\n");
-const levelLine = (ctx) => { const t = ctx.topic || ctx, L = LEVELS[t.level]; return `${L ? `The student is ${L.llm}.` : ""}${t.focus ? ` Their focus: "${t.focus}".` : ""}`; };
+const levelLine = (ctx) => { const t = ctx.topic || ctx, L = LEVELS[t.level], B = L?.school && BOARDS.find((b) => b.id === t.board && b.id !== "other"); return `${L ? `The student is ${L.llm}.` : ""}${B ? ` Follow the ${B.label} syllabus and its textbook terms.` : ""}${t.focus ? ` Their focus: "${t.focus}".` : ""}`; };
 const notesLine = (ctx) => (ctx.topic?.notes ? `\nThe student's own study material is the reference (prefer it over general knowledge):\n"""${ctx.topic.notes.slice(0, 3000)}"""` : "");
 
 const PROMPTS = {

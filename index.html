@@ -3,14 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <title>Tutee</title>
-<meta name="theme-color" content="#0F766E">
+<meta name="theme-color" content="#FF5706">
+<link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/krona-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-view="home" data-state="idle">
+<body data-view="landing" data-state="idle">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm6-3a6 6 0 0 1-12 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15ZM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
@@ -23,32 +25,83 @@
 </svg>
 
 <header class="topbar">
-  <h1 class="brand"><span class="logo" aria-hidden="true"><svg><use href="#i-mic"/></svg></span><span id="appName">Tutee</span> <small id="tagline">learn out loud with Pip</small></h1>
-  <button class="icon-btn" id="openSettings" type="button" aria-label="Settings"><svg><use href="#i-gear"/></svg><span>Settings</span></button>
+  <a class="brand" href="#" data-go="landing" aria-label="Tutee home"><span class="logo" aria-hidden="true"><svg><use href="#i-mic"/></svg></span><span class="brand-words"><span id="appName">Tutee</span><small id="tagline">learn out loud with Pip</small></span></a>
+  <button class="tab-cta" type="button" data-go="home">Start learning</button>
+  <button class="icon-btn settings-btn" id="openSettings" type="button" aria-label="Settings"><svg><use href="#i-gear"/></svg><span>Settings</span></button>
 </header>
 <p class="mock-notice" id="mockNotice" hidden><b>Mock mode.</b> <span id="mockWhy">API key not set, so Pip uses scripted replies.</span> <button class="link-btn" type="button" data-open-settings>Add a free key</button></p>
 
 <main>
-  <section class="view home" id="home" aria-labelledby="homeTitle">
-    <h2 id="homeTitle" class="hero reveal">What do you want to learn?</h2>
+  <section class="view landing" id="landing" aria-labelledby="landTitle">
+    <div class="hero-split">
+      <div class="hero-copy">
+        <h2 id="landTitle" class="mega"><span class="line"><span>Learn it</span></span><span class="line"><span>out loud,</span></span><span class="line"><span>in your</span></span><span class="line"><span>language.</span></span></h2>
+        <p class="lede">Pip teaches you by voice and you cut in with questions. Then you teach it back, and Pip catches what you got wrong.</p>
+        <button class="cta" type="button" data-go="home">Start learning</button>
+      </div>
+      <div class="hero-demo" aria-hidden="true">
+        <div class="demo-head"><span class="demo-dot"></span>Live lesson · Photosynthesis · Class 7</div>
+        <ol class="demo-log" id="demoLog"></ol>
+        <div class="demo-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+
+    <section class="band modes-band" aria-labelledby="modesTitle">
+      <h2 id="modesTitle" class="big-head reveal">Two ways to learn</h2>
+      <p class="band-lede reveal">Listen first, then prove it. Both run on your voice; typing is there when the mic isn't.</p>
+      <div class="blocks">
+        <article class="block reveal">
+          <h3>Learn</h3>
+          <p>Pip explains the topic in short spoken parts with pictures. Interrupt any time to ask, go deeper or skip ahead. Quick checks keep you honest.</p>
+          <button class="pill-btn" type="button" data-go="home">Try Learn</button>
+        </article>
+        <article class="block reveal">
+          <h3>Teach</h3>
+          <p>You explain it out loud to Pip, a curious ten-year-old. Pip buzzes on jargon, questions wrong steps and fires pop questions. A judge scores every turn.</p>
+          <button class="pill-btn" type="button" data-go="home">Try Teach</button>
+        </article>
+        <article class="block reveal">
+          <h3>Clarity Card</h3>
+          <p>At the end you get what went well, what was vague or wrong with the fix, and three questions to retry later.</p>
+          <button class="pill-btn" type="button" data-go="home">Get yours</button>
+        </article>
+      </div>
+    </section>
+
+    <section class="band dark-band" aria-labelledby="langTitle">
+      <h2 id="langTitle" class="big-head accent reveal">Speaks every Indian language</h2>
+      <div class="marquee" aria-hidden="true"><div class="marquee-track" id="langMarquee"></div></div>
+      <ul class="rows">
+        <li class="reveal"><span>Class 5 to 12, then college and expert depth.</span><b>Every grade</b></li>
+        <li class="reveal"><span>CBSE, ICSE, NIOS, IB, Cambridge and every state board.</span><b>Your syllabus</b></li>
+        <li class="reveal"><span>No key? Lessons come free from Wikipedia, in your language where it exists.</span><b>Free to start</b></li>
+      </ul>
+    </section>
+
+    <section class="band end-band" aria-labelledby="endTitle">
+      <h2 id="endTitle" class="big-head reveal">Say your first topic.</h2>
+      <button class="cta reveal" type="button" data-go="home">Start learning</button>
+    </section>
+  </section>
+
+  <section class="view home" id="home" hidden aria-labelledby="homeTitle">
+    <button class="back-link" type="button" data-go="landing">← Back</button>
+    <h2 id="homeTitle" class="page-head reveal">What do you want to learn?</h2>
     <div class="card ask-card reveal">
-      <div class="topic-row"><input id="customTopic" class="big-input" type="text" placeholder="Any topic, any language: black holes, French Revolution…" aria-labelledby="homeTitle" autocomplete="off" enterkeyhint="go"><button class="icon-btn" id="sayTopic" type="button" aria-label="Say a topic" aria-pressed="false"><svg><use href="#i-mic"/></svg></button></div>
+      <div class="topic-row"><input id="customTopic" class="big-input" type="text" placeholder="Any topic: black holes, the Mughal empire, fractions…" aria-labelledby="homeTitle" autocomplete="off" enterkeyhint="next"><button class="icon-btn" id="sayTopic" type="button" aria-label="Say a topic" aria-pressed="false"><svg><use href="#i-mic"/></svg></button></div>
       <p class="hint">Type it or say it. Or try one of these:</p>
       <div class="suggest" id="topicOptions" role="group" aria-label="Suggested topics"></div>
-      <div class="pickers">
-        <fieldset class="lang-picker">
-          <legend>Language</legend>
-          <div class="pills">
-            <label class="pill"><input type="radio" name="lang" value="en" checked> English</label>
-            <label class="pill"><input type="radio" name="lang" value="hi"> हिन्दी</label>
-            <label class="pill"><input type="radio" name="lang" value="hinglish"> Hinglish</label>
-          </div>
-        </fieldset>
-        <fieldset class="level-picker">
-          <legend>Level</legend>
-          <div class="pills" id="levelOptions"></div>
-        </fieldset>
-      </div>
+    </div>
+    <fieldset class="card picker reveal">
+      <legend>Language</legend>
+      <div class="pills lang-grid" id="langOptions"></div>
+    </fieldset>
+    <fieldset class="card picker reveal">
+      <legend>Class</legend>
+      <div class="pills" id="levelOptions"></div>
+      <label class="field board-field" id="boardField">Board <select id="board"></select></label>
+    </fieldset>
+    <div class="card ask-card reveal">
       <label class="field" for="focus">Focus <span class="opt">(optional)</span></label>
       <input id="focus" type="text" placeholder="for JEE, just the basics, exam tomorrow" autocomplete="off">
       <details class="notes" id="notesBox">
@@ -57,12 +110,12 @@
         <p class="hint"><span id="notesCount" class="num">0</span> / 12,000 characters</p>
       </details>
     </div>
-    <div class="card prep" id="preparing" hidden aria-live="polite" aria-busy="true">
-      <h3>Preparing your lesson</h3>
-      <p class="hint" id="prepWhat"></p>
-      <div class="skel title"></div>
-      <div class="skel"></div><div class="skel short"></div><div class="skel"></div><div class="skel short"></div><div class="skel"></div>
-    </div>
+    <button class="cta next-btn reveal" id="toMode" type="button">Choose how to learn →</button>
+  </section>
+
+  <section class="view choose" id="choose" hidden aria-labelledby="chooseTitle">
+    <button class="back-link" type="button" data-go="home">← Change topic</button>
+    <h2 id="chooseTitle" class="page-head reveal">How do you want to learn <span class="accent-word" id="chooseTopic"></span>?</h2>
     <div class="mode-cards" role="group" aria-label="Pick a mode">
       <button class="mode-card learn reveal" id="startLearn" type="button">
         <span class="mode-icon" aria-hidden="true"><svg><use href="#i-book"/></svg></span>
@@ -72,6 +125,12 @@
         <span class="mode-icon" aria-hidden="true"><svg><use href="#i-chalk"/></svg></span>
         <b>Teach</b><span class="mode-line">You teach Pip, it catches your mistakes</span>
       </button>
+    </div>
+    <div class="card prep" id="preparing" hidden aria-live="polite" aria-busy="true">
+      <h3>Preparing your lesson</h3>
+      <p class="hint" id="prepWhat"></p>
+      <div class="skel title"></div>
+      <div class="skel"></div><div class="skel short"></div><div class="skel"></div><div class="skel short"></div><div class="skel"></div>
     </div>
   </section>
 
@@ -124,7 +183,7 @@
       <section class="reveal"><h3><svg aria-hidden="true"><use href="#i-chat"/></svg>Pop questions to retry later</h3><ol class="pop-questions" id="cardPops"></ol></section>
       <section class="reveal" id="cardImgsSec" hidden><h3><svg aria-hidden="true"><use href="#i-book"/></svg>Pictures from this lesson</h3><div class="img-strip" id="cardImgs"></div></section>
       <section class="reveal" id="cardRelatedSec" hidden><h3><svg aria-hidden="true"><use href="#i-book"/></svg>Learn next</h3><div class="suggest" id="cardRelated"></div></section>
-      <button class="primary home-btn reveal" id="backHome" type="button">Back to home</button>
+      <button class="cta home-btn reveal" id="backHome" type="button">Learn something else</button>
     </article>
   </section>
 </main>

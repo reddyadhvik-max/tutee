@@ -1,6 +1,6 @@
-import { LEVELS, DEFAULT_LEVEL, keywords, validateTopic } from "./topics.js";
+import { LEVELS, LANGS, DEFAULT_LEVEL, keywords, validateTopic } from "./topics.js";
 
-export const wikiHost = (lang) => `https://${lang === "hi" ? "hi" : "en"}.wikipedia.org`;
+export const wikiHost = (lang) => `https://${LANGS[lang]?.wiki || "en"}.wikipedia.org`;
 const api = (lang, q) => `${wikiHost(lang)}/w/api.php?${new URLSearchParams({ format: "json", formatversion: "2", origin: "*", ...q })}`;
 
 async function getJSON(url, fetchFn, ms = 8000) {
@@ -80,7 +80,7 @@ function jargonOf(doc, all) {
 }
 
 export function buildOutline(doc, { level = DEFAULT_LEVEL, lang = "en" } = {}) {
-  const L = LEVELS[level] || LEVELS[DEFAULT_LEVEL], n = L.sentences, maxLen = level === "6-8" ? 220 : 340;
+  const L = LEVELS[level] || LEVELS[DEFAULT_LEVEL], n = L.sentences, maxLen = +level <= 8 ? 220 : 340;
   const fit = (ss) => { const f = ss.filter((s) => s.length <= maxLen); return f.length ? f : ss; };
   let groups = [...doc.intro.map((p) => ({ heading: "", ss: fit(sentencesOf(p)) })), ...doc.sections.map((s) => ({ heading: s.heading, ss: fit(sentencesOf(s.text)) }))]
     .filter((g) => g.ss.length);
