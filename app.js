@@ -394,6 +394,7 @@ local.onProgress = ({ progress = 0, text = "" }) => {
 };
 const syncLocal = () => ($("#localNote").hidden = $("#provider").value !== "local");
 $("#provider").addEventListener("change", syncLocal);
+$("#geminiKey").addEventListener("input", fillVoices);
 $("#testConn").onclick = async () => {
   const b = $("#testConn"), out = $("#testResult");
   const draft = { ...cfg, provider: $("#provider").value, groqKey: $("#groqKey").value.trim(), geminiKey: $("#geminiKey").value.trim() };

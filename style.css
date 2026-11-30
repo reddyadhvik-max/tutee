@@ -151,6 +151,7 @@ body[data-view=session] .mock-notice { max-width:1128px; }
 .mode-card.teach b { color:var(--orange); }
 .mode-card b::after { content:" →"; display:inline-block; transition:transform .4s var(--ease); }
 .mode-card:hover:not(:disabled) b::after { transform:translateX(8px); }
+.mode-line { min-height:2lh; text-wrap:balance; }
 .mode-line { font-weight:500; font-size:19px; max-width:24ch; }
 .mode-icon { display:grid; place-items:center; width:64px; height:64px; border-radius:50%; background:var(--ink); color:var(--orange); }
 .mode-card.teach .mode-icon { background:var(--orange); color:var(--ink); }

@@ -1,4 +1,4 @@
-const VERSION = "tutee-v1.3.0";
+const VERSION = "tutee-v1.3.1";
 const FILES = [
   "./", "index.html", "style.css", "app.js", "config.js", "topics.js", "provider.js", "turn.js", "tts.js", "jargon.js", "sources.js", "images.js",
   "asr/index.js", "asr/webspeech.js", "asr/groq-whisper.js", "modes/learn.js", "modes/teach.js", "modes/card.js",

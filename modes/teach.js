@@ -23,10 +23,11 @@ export class Teach {
     const ctx = { topic: this.topic, lang: this.lang, text, turns: [...this.turns], history: this.history, vague: [...this.vague] };
     const b = this.buzz(text, true);
     const [ai, judge] = await Promise.all([this.ask("pip", ctx), this.useJudge ? this.ask("judge", ctx) : MOCK.judge(ctx)]);
-    const wrongNow = (judge?.errors || []).some((e) => e.quote && text.includes(e.quote) && !/^\s*$/.test(e.fix));
+    const wrongNow = (judge?.errors || []).find((e) => e.quote && text.includes(e.quote) && !/^\s*$/.test(e.fix));
     let pip = ai;
     if (b && !wrongNow) pip = { say: b.say, move: "buzz", term: b.term };
     else if (b) { this.handled.delete(b.term); this.vague.pop(); }
+    if (wrongNow && pip.move !== "flag") pip = { say: this.p.flaw(wrongNow.quote.replace(/[.!?।]+$/, "")), move: "flag" };
     pip.say = firstSentences(pip.say, 2);
     this.history.push({ role: "user", content: text }, { role: "assistant", content: pip.say });
     this.history = this.history.slice(-12);
