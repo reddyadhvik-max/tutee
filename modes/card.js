@@ -4,7 +4,7 @@ export function clarityCard({ mode, topic, turns = [], judge = null, checks = []
   const out = topic.outline;
   let well = [], weak = [], weakIdx = [];
   if (mode === "teach") {
-    const cov = coverage(turns.join(" "), out);
+    const cov = Array.isArray(judge?.covered) ? out.map((_, i) => judge.covered.includes(i)) : coverage(turns.join(" "), out);
     if (judge?.evidence) well.push(`Clear line: "${judge.evidence}"`);
     (judge?.extra || []).forEach((x) => well.push(`Beyond the outline: ${x}`));
     out.forEach((o, i) => (cov[i] ? well.push(o.idea) : weakIdx.push(i)));

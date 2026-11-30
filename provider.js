@@ -45,6 +45,7 @@ Decide how many key ideas it needs: 4 for a narrow topic, up to 10 for a broad o
 Build everything ONLY from the study material below; do not add facts that are not in it.
 Material:
 """${ctx.notes.slice(0, 12000)}"""` : ""}
+Write every sentence with normal capital letters (sentence case, proper nouns and acronyms like UPI capitalised); only the jargon list is lowercase.
 Return only JSON: {"title": "...", "jargon": [6-8 key technical terms, lowercase, in the student's script],
 "hook": "one real-life hook that makes the topic matter, 1-2 sentences", "related": [3 short titles of related topics to study next],
 "outline": [4-10 objects in teaching order: {"idea": "one-line key idea", "explain": "2-3 plain spoken sentences",
@@ -209,7 +210,8 @@ export function normalizeJudge(o, ctx = {}) {
   const right = claims.find((c) => c.verdict === "right");
   const evidence = o.evidence && inSaid(o.evidence) ? String(o.evidence) : right ? right.quote : claims.length ? "" : String(o.evidence || "");
   const errors = claims.filter((c) => c.verdict !== "right").map((c) => ({ quote: c.quote, fix: String(c.fix || "") })).slice(0, 5);
-  return { correct, simple: clamp10(o.simple), complete, evidence, gaps: strList(o.gaps).map((g) => (/^\d+$/.test(g.trim()) && ctx.topic?.outline?.[+g - 1] ? ctx.topic.outline[+g - 1].idea : g)), vague: strList(o.vague ?? o.hand_waved), extra, errors };
+  const covered = N && Array.isArray(o.covered) ? nums(o.covered).map((k) => k - 1) : null;
+  return { correct, simple: clamp10(o.simple), complete, ...(covered && { covered }), evidence, gaps: strList(o.gaps).map((g) => (/^\d+$/.test(g.trim()) && ctx.topic?.outline?.[+g - 1] ? ctx.topic.outline[+g - 1].idea : g)), vague: strList(o.vague ?? o.hand_waved), extra, errors };
 }
 export const meterFrom = (j) => Math.round(((j.correct + j.simple + j.complete) / 30) * 100);
 
