@@ -1,9 +1,3 @@
-// Topic pack: school science (Class 8-12, India). The demo pack Tutee shipped with.
-// Pack shape (checked by validatePack in topics.js):
-//   { id, name, audience, topics: { key: { title, jargon[], outline[5 x {idea, explain, alt, check, answer[]}] } },
-//     i18n?: { key: { hi?: {title, jargon, outline}, hinglish?: {...} } } }
-// Each idea: idea (one line, judge reference), explain (Learn chunk, 2-3 sentences), alt (re-explain another way),
-// check (quick question), answer (keywords a right answer contains).
 const topics = {
   photosynthesis: {
     title: "Photosynthesis",
@@ -85,8 +79,6 @@ const topics = {
   },
 };
 
-// Hindi (Devanagari) and Hinglish (Roman) versions of the demo topics. Same shape as TOPICS entries;
-// title/jargon/outline replace the English ones when that language is picked. en = TOPICS itself.
 const I = (idea, explain, alt, check, answer) => ({ idea, explain, alt, check, answer });
 const i18n = {
   photosynthesis: {

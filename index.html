@@ -1,6 +1,4 @@
 <!doctype html>
-<!-- Tutee. Run: python3 -m http.server 8767 in this folder, open http://localhost:8767 in Chrome or Edge.
-     No key = mock Pip. Free keys go in Settings (stored in this browser only). See README.md. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -28,10 +26,9 @@
   <h1 class="brand"><span class="logo" aria-hidden="true"><svg><use href="#i-mic"/></svg></span><span id="appName">Tutee</span> <small id="tagline">learn out loud with Pip</small></h1>
   <button class="icon-btn" id="openSettings" type="button" aria-label="Settings"><svg><use href="#i-gear"/></svg><span>Settings</span></button>
 </header>
-<p class="mock-notice" id="mockNotice" hidden><b>Mock mode.</b> <span id="mockWhy">No API key, so Pip uses scripted replies.</span> <button class="link-btn" type="button" data-open-settings>Add a free key</button></p>
+<p class="mock-notice" id="mockNotice" hidden><b>Mock mode.</b> <span id="mockWhy">API key not set, so Pip uses scripted replies.</span> <button class="link-btn" type="button" data-open-settings>Add a free key</button></p>
 
 <main>
-  <!-- Home -->
   <section class="view home" id="home" aria-labelledby="homeTitle">
     <h2 id="homeTitle" class="hero reveal">What do you want to learn?</h2>
     <div class="card ask-card reveal">
@@ -78,7 +75,6 @@
     </div>
   </section>
 
-  <!-- Session (Learn or Teach) -->
   <section class="view session" id="session" hidden aria-labelledby="sessionTitle">
     <div class="card session-head reveal">
       <h2 id="sessionTitle" class="view-title"></h2>
@@ -117,7 +113,6 @@
     </div>
   </section>
 
-  <!-- Clarity Card -->
   <section class="view clarity" id="clarity" hidden aria-labelledby="cardTitle">
     <article class="card clarity-card">
       <header class="clarity-head reveal">

@@ -11,12 +11,24 @@ A separate judge scores each turn and moves the Understanding meter. At the end 
 
 ## Run it locally
 
+With Docker:
+
+```
+docker compose up --build
+```
+
+Open http://localhost:3000 in Chrome or Edge (use localhost, not a LAN IP: browsers only allow the mic on https or localhost).
+
+Without Docker:
+
 ```
 cd tutee
 python3 -m http.server 8767
 ```
 
-Open http://localhost:8767 in Chrome or Edge. With no key, Pip runs in mock mode, so you can try the whole flow straight away: typed topics are built from a free Wikipedia article (see below), and Pip's replies are scripted. Add `?mute` to the URL if you want Pip's text without its voice.
+Then open http://localhost:8767.
+
+No `.env` or API key is needed to start. Keys are optional and typed into Settings in the app (kept in your browser only); `.env.example` lists them for reference. With no key, Pip runs in mock mode, so you can try the whole flow straight away: typed topics are built from a free Wikipedia article (see below), and Pip's replies are scripted. Add `?mute` to the URL if you want Pip's text without its voice.
 
 Self-checks: `node check.js` (no dependencies). `SPEC_CHECKLIST.md` lists every promised behaviour, where it lives and how it was checked.
 

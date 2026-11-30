@@ -1,4 +1,3 @@
-// Self-checks, no deps. Run: node check.js
 import assert from "node:assert/strict";
 import { findUnexplained } from "./jargon.js";
 import { decideTurn, isGarbled } from "./turn.js";
@@ -9,7 +8,6 @@ import { Learn, LEARN, sentences, intent, MAX_DEPTH } from "./modes/learn.js";
 
 const ok = (name) => console.log("ok -", name);
 
-// ---- jargon ----
 {
   const terms = TOPICS.photosynthesis.jargon;
   assert.equal(findUnexplained("plants use chlorophyll to catch the light from sun", terms, new Set()), "chlorophyll");
@@ -23,14 +21,12 @@ const ok = (name) => console.log("ok -", name);
   assert.equal(findUnexplained("the reaction was big and loud today ok", ["action"], new Set()), null, "whole words only");
   assert.equal(findUnexplained("electrons move through the wire very slowly", ["electron"], new Set()), "electron", "plural");
   assert.equal(findUnexplained("anything at all here", [], new Set()), null);
-  // buzz must be instant: local and synchronous
   const t0 = performance.now();
   for (let i = 0; i < 1000; i++) findUnexplained("so the plant uses chlorophyll and stomata and glucose in the leaf every day", terms, new Set());
   assert.ok((performance.now() - t0) / 1000 < 1, "buzz check under 1 ms");
   ok("jargon detection");
 }
 
-// ---- turn-end timing ----
 {
   const base = { text: "the plant makes food", firstAt: 0, lastAt: 2000 };
   assert.equal(decideTurn({ ...base, now: 2500 }), "wait", "under 1.1 s of silence");
@@ -53,7 +49,6 @@ const ok = (name) => console.log("ok -", name);
   ok("turn-end timing");
 }
 
-// ---- judge JSON parsing ----
 {
   assert.deepEqual(parseJSON('{"a":1}'), { a: 1 });
   assert.deepEqual(parseJSON('```json\n{"a": 1,}\n```'), { a: 1 }, "fence + trailing comma");
@@ -67,7 +62,6 @@ const ok = (name) => console.log("ok -", name);
   ok("judge JSON parsing");
 }
 
-// ---- provider fallback: malformed model output and timeouts fall back to mock ----
 {
   const { providers } = await import("./provider.js");
   const real = providers.groq;
@@ -88,7 +82,6 @@ const ok = (name) => console.log("ok -", name);
   ok("provider fallback");
 }
 
-// ---- Teach state machine (mock provider) ----
 {
   const topic = { ...TOPICS.photosynthesis, jargon: ["chlorophyll", "stomata"] };
   const t = new Teach({ topic, lang: "en", ask: (task, ctx) => MOCK[task](ctx) });
@@ -116,21 +109,18 @@ const ok = (name) => console.log("ok -", name);
   const card = t.card();
   assert.ok(card.well.length && card.weak.length && card.pops.length === 3, "clarity card filled");
   assert.ok(card.weak.some((w) => w.includes("chlorophyll")), "buzzed term shows as vague");
-  // Hindi path
   const h = new Teach({ topic: TOPICS.photosynthesis, lang: "hi", ask: (task, ctx) => MOCK[task](ctx) });
   assert.ok(h.opening().includes("सिखाओ"));
   ok("teach state machine");
 }
 
-// ---- Learn state machine (mock provider, scripted student) ----
 {
   Object.assign(LEARN, { pauseMs: 0, questionMs: 0, carryOnMs: 0, checkMs: 0 });
   const topic = TOPICS["newton's third law"];
   const said = [];
-  // listen() answers, in order: pause after chunk 1 = silence; cut-in question; carry on = yes; ... check 1 wrong; check 2 right.
   const script = {
     listen: [null, "wait, why?", "yes", null, null, "the moon pulls the sun", null, null, "both feel the same force"],
-    say: { 3: false }, // cut Pip off at the 4th line (intro, 2 lines of chunk 1, then chunk 2's first sentence)
+    say: { 3: false },
   };
   let li = 0, si = 0;
   const io = {
@@ -153,20 +143,17 @@ const ok = (name) => console.log("ok -", name);
   assert.equal(card.pops.length, 3);
   assert.ok(card.well.some((w) => w.includes("truck")) && card.weak.some((w) => w.includes("Check missed")), "card reflects checks");
   assert.ok(card.weak.some((w) => w.includes("wait, why?")), "card lists cut-in questions");
-  // stop mid-way ends cleanly
   const l2 = new Learn({ topic, lang: "en", ask: (task, ctx) => MOCK[task](ctx), io: { say: async () => { l2.stop(); return true; }, listen: async () => null } });
   assert.equal((await l2.run()).mode, "learn");
   ok("learn state machine");
 }
 
-// ---- free-text topic without a key ----
 {
   const m = mockTopic("black holes");
   assert.equal(m.outline.length, 5); assert.ok(m.jargon.length >= 1);
   assert.equal((await ask("topic", { title: "black holes", lang: "en" }, { provider: "mock" })).title, "black holes");
   ok("mock topic");
 }
-// ---- every demo topic has en/hi/hinglish content ----
 {
   for (const k of Object.keys(TOPICS)) {
     for (const lang of ["en", "hi", "hinglish"]) {
@@ -184,7 +171,6 @@ const ok = (name) => console.log("ok -", name);
   ok("topic languages");
 }
 
-// ---- real-API error handling: fetch is stubbed, no network ----
 {
   const { testConnection, mockReason } = await import("./provider.js");
   const realFetch = globalThis.fetch;
@@ -197,29 +183,24 @@ const ok = (name) => console.log("ok -", name);
   assert.equal((await ask("pip", ctx, cfg)).say, "Why though?", "groq happy path");
   assert.equal(seen.body.reasoning_effort, "low"); assert.ok(seen.body.max_completion_tokens && seen.body.response_format.type === "json_object");
   assert.ok(seen.body.messages[0].content.includes("You are Pip") && seen.body.messages[0].content.includes("same language mix"), "persona + language-mix line in prompt");
-  // Gemini happy path, thought parts skipped
   globalThis.fetch = async (url, init) => { seen = { url, body: JSON.parse(init.body), headers: init.headers }; return reply(200, { candidates: [{ content: { parts: [{ text: "thinking...", thought: true }, { text: '{"say":"Hmm, why?","move":"why"}' }] } }] })(); };
   cfg = { provider: "gemini", geminiKey: "g" };
   assert.equal((await ask("pip", ctx, cfg)).say, "Hmm, why?", "gemini happy path");
   assert.ok(seen.url.includes("gemini-flash-lite-latest:generateContent") && seen.headers["x-goog-api-key"] === "g" && seen.body.systemInstruction);
-  // 401 -> plain message, mock answers, stays mock until settings change
   let msgs = [];
   globalThis.fetch = reply(401, { error: { message: "Invalid API Key", type: "invalid_request_error" } });
   cfg = { provider: "groq", groqKey: "bad" };
   const r401 = await ask("pip", ctx, cfg, (m, k) => msgs.push([m, k]));
   assert.ok(r401.say && msgs[0][1] === "auth" && msgs[0][0].includes("rejected the key"), "401 -> auth message + mock");
   assert.ok(isMock(cfg) && mockReason(cfg) === "auth", "stays mock after a bad key");
-  // Gemini bad key arrives as 400 "API key not valid"
   globalThis.fetch = reply(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } });
   msgs = []; cfg = { provider: "gemini", geminiKey: "bad" };
   await ask("judge", ctx, cfg, (m, k) => msgs.push([m, k]));
   assert.equal(msgs[0][1], "auth", "gemini 400 bad key -> auth");
-  // 429 -> rate, mock for ~60 s
   globalThis.fetch = reply(429, { error: { message: "Rate limit reached" } });
   msgs = []; cfg = { provider: "groq", groqKey: "k" };
   await ask("judge", ctx, cfg, (m, k) => msgs.push([m, k]));
   assert.ok(msgs[0][1] === "rate" && msgs[0][0].includes("free limit") && cfg.mockUntil > Date.now() + 50000 && mockReason(cfg) === "rate");
-  // 5xx, network down, blocked prompt, Groq json_validate_failed salvage
   for (const [f, kind] of [
     [reply(503, { error: { message: "busy" } }), "server"],
     [async () => { throw new TypeError("Failed to fetch"); }, "network"],
@@ -232,7 +213,6 @@ const ok = (name) => console.log("ok -", name);
   }
   globalThis.fetch = reply(400, { error: { message: "json_validate_failed", failed_generation: 'Sure: {"say":"Salvaged!","move":"pop"}' } });
   assert.equal((await ask("pip", ctx, { provider: "groq", groqKey: "k" })).say, "Salvaged!", "failed_generation is salvaged");
-  // Test connection
   globalThis.fetch = reply(200, { choices: [{ message: { content: '{"ok": true}' } }] });
   assert.ok((await testConnection({ provider: "groq", groqKey: "k" })).ok, "test ok");
   globalThis.fetch = reply(401, { error: { message: "Invalid API Key" } });
@@ -244,7 +224,6 @@ const ok = (name) => console.log("ok -", name);
   ok("API error handling + test connection");
 }
 
-// ---- config + topic packs ----
 {
   const { CONFIG } = await import("./config.js");
   const { validatePack, PACK } = await import("./topics.js");
@@ -262,7 +241,6 @@ const ok = (name) => console.log("ok -", name);
   }
   assert.throws(() => validatePack({ id: "x", name: "X", audience: "y", topics: { a: { title: "A", jargon: ["b"], outline: [{ idea: "i" }] } } }), /3\+ outline/);
   assert.throws(() => validatePack({ id: "x", name: "X", audience: "y", topics: {} }), /at least one topic/);
-  // judge flag off: no judge call is made, the meter still moves
   const calls = [];
   const t = new Teach({ topic: TOPICS.photosynthesis, ask: async (task, c) => (calls.push(task), MOCK[task](c)), judge: false });
   const r = await t.turn("Plants make their own food using light water and carbon dioxide from the air.");
@@ -270,7 +248,6 @@ const ok = (name) => console.log("ok -", name);
   ok("config + topic packs");
 }
 
-// ---- service worker never caches API calls ----
 {
   const { readFileSync, existsSync } = await import("node:fs");
   const sw = readFileSync(new URL("./sw.js", import.meta.url), "utf8");
@@ -284,19 +261,17 @@ const ok = (name) => console.log("ok -", name);
   assert.ok(manifest.name && manifest.icons.length && manifest.start_url);
   ok("offline files");
 }
-// ---- judge partial credit: half-right answer never scores 0 (real Gemini run gave correct=0 for this) ----
 {
   const { providers } = await import("./provider.js");
   const real = providers.gemini;
   const said = "plants make food using sunlight and chlorophyll, and give out carbon dioxide";
   const topic = TOPICS.photosynthesis;
   const ctx = { topic, lang: "en", text: said, turns: [said], vague: [] };
-  // What a harsh model might send: correct 0, but its own claims show three right parts and one wrong.
   providers.gemini = async () => JSON.stringify({
     claims: [
       { quote: "plants make food", verdict: "right" }, { quote: "using sunlight", verdict: "right" },
       { quote: "and chlorophyll", verdict: "right" }, { quote: "give out carbon dioxide", verdict: "wrong", fix: "they give out oxygen" },
-      { quote: "plants breathe through their roots at night", verdict: "right" }, // invented quote: dropped
+      { quote: "plants breathe through their roots at night", verdict: "right" },
     ],
     covered: [1], partly: [2, 4], extra: [], correct: 0, simple: 8, complete: 2, evidence: "using sunlight", gaps: ["oxygen is released"], vague: [],
   });
@@ -305,7 +280,6 @@ const ok = (name) => console.log("ok -", name);
   assert.equal(j.complete, 4, "1 full + 2 half of 5 ideas");
   assert.deepEqual(j.errors, [{ quote: "give out carbon dioxide", fix: "they give out oxygen" }], "the error is named with its quote");
   assert.equal(j.evidence, "using sunlight", "evidence quote is from the student");
-  // clamping: one right + many wrong still >= 2; nothing right = 0; partly counts half on both sides
   const nj = (claims) => normalizeJudge({ claims, simple: 5 }, ctx).correct;
   assert.equal(nj([{ quote: "plants make food", verdict: "right" }, ...["using sunlight", "and chlorophyll", "give out carbon dioxide", "carbon dioxide"].map((q) => ({ quote: q, verdict: "wrong" }))]), 2, "floor 2 when something is right");
   assert.equal(nj([{ quote: "give out carbon dioxide", verdict: "wrong" }]), 0, "0 only when nothing is right");
@@ -315,7 +289,6 @@ const ok = (name) => console.log("ok -", name);
   ok("judge partial credit");
 }
 
-// ---- topic validator: 4-10 ideas, junk rejected ----
 {
   const { validateTopic, cleanIdea } = await import("./topics.js");
   const idea = (i) => ({ idea: `Idea number ${i} about stars`, explain: `Stars shine because of fusion, part ${i}.`, alt: "Like a furnace.", check: "Why do stars shine?", answer: ["fusion"] });
@@ -328,7 +301,6 @@ const ok = (name) => console.log("ok -", name);
   assert.throws(() => validateTopic({ outline: junk }), /3 usable/, "duplicates, placeholders, lorem, non-objects, absurd lengths rejected");
   assert.equal(validateTopic({ outline: [...junk, idea(4)] }, "Typed").title, "Typed", "fallback title");
   assert.deepEqual(cleanIdea({ idea: "Fusion powers stars", explain: "Hydrogen nuclei join to make helium." }).answer, ["fusion", "powers", "stars"], "keywords when no answer");
-  // LLM topic reply goes through the validator; a junk reply falls back to the generic outline
   const { providers } = await import("./provider.js");
   const real = providers.groq;
   providers.groq = async () => JSON.stringify({ title: "Stars", jargon: ["fusion"], outline: Array.from({ length: 6 }, (_, i) => idea(i)), related: ["Sun"] });
@@ -343,7 +315,6 @@ const ok = (name) => console.log("ok -", name);
   ok("topic validator");
 }
 
-// ---- Wikipedia -> outline (saved fixture, no network) ----
 {
   const { readFileSync } = await import("node:fs");
   const { parseWiki, buildOutline, fetchWiki, wikiTopic, splitSections } = await import("./sources.js");
@@ -362,7 +333,6 @@ const ok = (name) => console.log("ok -", name);
   assert.ok(sentences(buildOutline(doc, { level: "6-8" }).outline[0].explain).length === 2 && sentences(buildOutline(doc, { level: "expert" }).outline[0].explain).length === 3, "level sets chunk size");
   assert.deepEqual(buildOutline(doc), buildOutline(doc), "deterministic");
   assert.deepEqual(splitSections("Intro line that is long enough to keep here.\n== A ==\nText one.\n=== Sub ===\nText two.\n== References ==\nx."), { intro: ["Intro line that is long enough to keep here."], sections: [{ heading: "A", text: "Text one.\nText two.\n" }] });
-  // fetchWiki with a fake fetch: disambiguation skipped, hi host for Hindi; offline -> null (generic fallback stays)
   const urls = [];
   const fake = async (url) => { urls.push(url); const body = url.includes("list=search") ? { query: { search: [{ title: "Mercury" }, { title: "Black hole" }] } }
     : url.includes("/summary/Mercury") ? { type: "disambiguation", extract: "may refer to" } : url.includes("/summary/") ? raw.summary : raw.page;
@@ -375,7 +345,6 @@ const ok = (name) => console.log("ok -", name);
   ok("wikipedia outline builder");
 }
 
-// ---- notes-based topics ----
 {
   const { notesTopic } = await import("./sources.js");
   const notes = `# The Water Cycle
@@ -395,7 +364,6 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   assert.ok(t.outline.every((o) => notes.includes(o.explain.split(". ")[0])), "explanations come from the notes text");
   assert.ok(t.jargon.includes("droplets") || t.jargon.includes("vapour"), "repeated note words become jargon");
   assert.equal(notesTopic("too short", "x"), null, "too little text -> null");
-  // with a key, notes go into the topic prompt (checked above) and into Pip/judge prompts as the reference
   const { providers } = await import("./provider.js");
   const real = providers.groq; let sys = "";
   providers.groq = async ({ system }) => { sys = system; return '{"correct":5,"simple":5,"complete":5}'; };
@@ -404,7 +372,6 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   providers.groq = real;
   ok("notes topics");
 }
-// ---- Learn: go deeper / skip / off-outline question ----
 {
   Object.assign(LEARN, { pauseMs: 0, questionMs: 0, carryOnMs: 0, checkMs: 0 });
   assert.equal(intent("go deeper"), "deeper"); assert.equal(intent("can you tell me more about that"), "deeper"); assert.equal(intent("aur batao"), "deeper");
@@ -417,34 +384,28 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
     const l = new Learn({ topic: t, lang: "en", ask: (task, ctx) => MOCK[task](ctx), io });
     const card = await l.run(); return { l, said, card, kinds: said.map((x) => x[0]) };
   };
-  // "go deeper" in the pause after idea 1: 2 sub-ideas inserted after it and taught next
   let r = await run(["go deeper"]);
   assert.equal(r.l.out.length, topic.outline.length + 2, "outline grew by the sub-ideas");
   assert.equal(r.l.out[1].depth, 1); assert.equal(r.l.out[3].idea, topic.outline[1].idea, "original idea 2 follows the subs");
   const iDeeper = r.kinds.indexOf("deeper");
   assert.ok(r.said[iDeeper][1].includes("2 smaller parts") && r.said[iDeeper + 1][1] === sentences(r.l.out[1].explain)[0], "subs taught right after");
   assert.equal(r.card.pops.length, 3); assert.equal(r.kinds.at(-1), "done");
-  // "go deeper" said while cutting in mid-chunk stops that chunk; subs from leftover source sentences when present
   const t2 = { ...topic, outline: topic.outline.map((o, i) => (i ? o : { ...o, more: ["First extra fact about forces in pairs.", "Second extra fact about forces in pairs.", "Third extra fact about pushes and pulls.", "Fourth extra fact about pushes and pulls."] })) };
-  r = await run(["go deeper"], { 1: false }, t2); // cut in on the first sentence of idea 1
+  r = await run(["go deeper"], { 1: false }, t2);
   assert.ok(!r.said.some((x) => x[1] === sentences(topic.outline[0].explain)[1]), "rest of the chunk not read after going deeper");
   assert.equal(r.l.out[1].explain, "First extra fact about forces in pairs. Second extra fact about forces in pairs.", "sub-ideas built from the leftover sentences");
-  // depth limit
   const deep = new Learn({ topic, ask: (task, ctx) => MOCK[task](ctx), io: { say: async () => true, listen: async () => null } });
   deep.out[0].depth = MAX_DEPTH; await deep.deeper();
   assert.equal(deep.out.length, topic.outline.length, "no deeper than MAX_DEPTH");
-  // "skip" mid-chunk: rest of the chunk dropped, next idea starts, no check for the skipped one
   r = await run(["skip"], { 1: false });
   const iSkip = r.kinds.indexOf("skip");
   assert.ok(iSkip > 0 && r.said[iSkip + 1][1] === sentences(topic.outline[1].explain)[0], "skip moves to the next idea");
-  // an off-outline question still gets an answer (mock: closest topic sentence), then carry on
   r = await run(["what about a rocket in space?", "yes"]);
   const iAns = r.kinds.indexOf("answer");
   assert.ok(iAns > 0 && /rocket|gas/i.test(r.said[iAns][1]), "off-outline question answered from the topic text");
   ok("learn go deeper / skip");
 }
 
-// ---- Teach: credit beyond the outline; Clarity Card related chips ----
 {
   const topic = { ...TOPICS.photosynthesis, related: ["Respiration", "Food chain", "Chlorophyll"] };
   const t = new Teach({ topic, ask: (task, ctx) => MOCK[task](ctx) });
@@ -459,7 +420,6 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   assert.ok(c2.weak[0] === 'You said "give out carbon dioxide": they give out oxygen', "judge errors listed with the fix");
   ok("teach extra credit + card related");
 }
-// ---- open images: licence filter, caption (attribution), matching (saved Commons fixture, no network) ----
 {
   const { readFileSync } = await import("node:fs");
   const { licenseOk, caption, chooseImages, rankFiles, fetchImages } = await import("./images.js");
@@ -479,7 +439,6 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   assert.equal(licenseOk(meta({ LicenseShortName: { value: "Public domain" } })), "Public domain");
   assert.equal(licenseOk(meta({ LicenseShortName: { value: "CC BY-SA 3.0" } })), "CC BY-SA 3.0");
   assert.equal(caption("File:x.jpg", meta({ LicenseShortName: { value: "All rights reserved" } })), null);
-  // matching: by idea words, diagrams first, unmatched idea gets nothing (never a random picture)
   const files = pages.map((p) => p.title);
   assert.equal(rankFiles(files, "Gravitational waves were measured by LIGO")[0], "File:LIGO measurement of gravitational waves.svg");
   assert.deepEqual(rankFiles(files, "The French king called the Estates General"), [], "no shared words -> no picture");
@@ -490,7 +449,6 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   ok("open images");
 }
 
-// ---- voice: natural voice ranking, numbers and abbreviations ----
 {
   const tts = await import("./tts.js");
   const V = (name, lang, d = false) => ({ name, lang, voiceURI: name, default: d });
@@ -504,7 +462,6 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
   assert.equal(tts.naturalize("It is 30°C, i.e. hot & dry."), "It is 30 degrees Celsius, that is hot and dry.");
   assert.equal(tts.naturalize("1,00,000 लोग 5% ...", "hi-IN"), "100000 लोग 5 प्रतिशत ...");
   assert.ok(tts.VOICE.rate < 1 && tts.VOICE.pitch.length > 1 && tts.VOICE.pauseMs > 0, "slower, pitch varies, pauses between sentences");
-  // muted speak still resolves, and cancel stops it at once with false (barge-in)
   const p = tts.speak("Hello there. Second sentence.", "en-IN", true);
   assert.ok(tts.speaking()); tts.cancel();
   assert.equal(await p, false); assert.ok(!tts.speaking());
@@ -512,7 +469,6 @@ Rain water collects in rivers, lakes and underground. Then the Sun heats it agai
 }
 console.log("all checks passed");
 
-// judge gaps given as outline numbers are mapped to the idea text
 {
   const { normalizeJudge } = await import("./provider.js");
   const topic = { outline: [{ idea: "A" }, { idea: "B" }, { idea: "C" }] };

@@ -1,7 +1,5 @@
-// Language data, Pip's fixed lines and topic helpers. Topic content comes from the pack named in config.js.
 import { CONFIG } from "./config.js";
 
-// Throws a plain message naming the first broken field, so a bad pack fails loudly at load time.
 export function validatePack(p) {
   const need = (ok, what) => { if (!ok) throw new Error(`topic pack ${p?.id || "?"}: ${what}`); };
   need(p && typeof p.id === "string" && p.name && p.audience, "needs id, name and audience");
@@ -23,10 +21,8 @@ export const PACK = validatePack(CONFIG.pack);
 export const TOPICS = PACK.topics;
 export const TOPIC_I18N = PACK.i18n || {};
 
-// The demo topic in the picked language (falls back to English).
 export const localTopic = (key, lang) => ({ ...TOPICS[key], ...(TOPIC_I18N[key]?.[lang] || {}) });
 
-// No key + unknown topic: a generic outline so the whole flow still runs.
 export function mockTopic(title) {
   const t = title.trim();
   const ideas = [
@@ -43,7 +39,6 @@ export function mockTopic(title) {
   };
 }
 
-// Student levels: label on the home screen, line for the prompts, and how much a no-key outline says per idea.
 export const LEVELS = {
   "6-8": { label: "Class 6-8", llm: "a Class 6-8 school student in India (age 11-14): very simple words, everyday examples", sentences: 2, maxIdeas: 6 },
   "9-12": { label: "Class 9-12", llm: "a Class 9-12 school student in India (age 14-18), board-exam level", sentences: 3, maxIdeas: 8 },
@@ -52,7 +47,6 @@ export const LEVELS = {
 };
 export const DEFAULT_LEVEL = "9-12";
 
-// ---------- validating a generated outline (LLM, Wikipedia or notes) ----------
 const STOPW = new Set("that this with from they them their there what when which into your have about does just like then than also only very much some each make makes used were been being will would could should these those other such more most over under after before because while where whose here".split(" "));
 export const keywords = (s, n = 3) => [...new Set((String(s).toLowerCase().match(/[\p{L}\p{M}][\p{L}\p{M}\p{N}-]{3,}/gu) || []).filter((w) => !STOPW.has(w)))]
   .sort((a, b) => b.length - a.length).slice(0, n);
@@ -60,7 +54,6 @@ const JUNK = /^(\.{2,}|…|idea|n\/?a|none|null|todo|tbd|string|text|one-line ke
 const str = (v, min, max) => typeof v === "string" && v.trim().length >= min && v.trim().length <= max && !JUNK.test(v.trim()) && !/lorem ipsum|\{\{|\[object/i.test(v) ? v.trim() : "";
 const list = (v, n, max = 40) => [...new Set((Array.isArray(v) ? v : []).map((x) => str(x, 2, max)).filter(Boolean))].slice(0, n);
 
-// One idea: {idea, explain, alt, check, answer[]}. Returns null for junk (missing text, placeholders, absurd length).
 export function cleanIdea(x) {
   if (!x || typeof x !== "object") return null;
   const idea = str(x.idea, 3, 220), explain = str(x.explain, 15, 900);
@@ -70,7 +63,6 @@ export function cleanIdea(x) {
     answer: answer.length ? answer : keywords(idea), ...(Array.isArray(x.more) ? { more: x.more.filter((m) => typeof m === "string") } : {}) };
 }
 
-// Whole topic. Keeps 4-10 good ideas (deduped); throws when fewer than `min` survive so the caller can fall back.
 export function validateTopic(o, fallbackTitle = "", { min = 4, max = 10 } = {}) {
   if (!o || typeof o !== "object") throw new Error("topic not an object");
   const seen = new Set();
@@ -83,11 +75,9 @@ export function validateTopic(o, fallbackTitle = "", { min = 4, max = 10 } = {})
   return { title, jargon, outline, hook: str(o.hook, 10, 400), related: list(o.related, 3, 80).filter((r) => r.toLowerCase() !== title.toLowerCase()) };
 }
 
-// Pip's fixed lines, per picked language.
 export const LANGS = {
   en: { label: "English", asr: "en-IN", tts: "en-IN", llm: "English" },
   hi: { label: "Hindi", asr: "hi-IN", tts: "hi-IN", llm: "Hindi in Devanagari script" },
-  // Hinglish: en-IN ASR returns Roman script, which the model and en-IN voice both handle better than mixed scripts.
   hinglish: { label: "Hinglish", asr: "en-IN", tts: "en-IN", llm: "Hinglish (Hindi and English mixed, in Roman script), the same mix the student uses" },
 };
 

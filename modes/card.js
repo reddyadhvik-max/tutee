@@ -1,4 +1,3 @@
-// Clarity Card: what went well, where vague/wrong, 3 pop questions to retry later. Pure.
 import { coverage } from "../provider.js";
 
 export function clarityCard({ mode, topic, turns = [], judge = null, checks = [], questions = [] }) {
@@ -16,7 +15,6 @@ export function clarityCard({ mode, topic, turns = [], judge = null, checks = []
     questions.forEach((q) => weak.push(`You asked: "${q}" (worth revising)`));
     if (!checks.length) weak.push("No check questions answered yet.");
   }
-  // Pop questions: weak ideas first, then the rest, 3 total.
   const order = [...new Set([...weakIdx, ...out.map((_, i) => i)])];
   const pops = order.slice(0, 3).map((i) => out[i].check);
   const score = judge ? Math.round(((judge.correct + judge.simple + judge.complete) / 30) * 100)

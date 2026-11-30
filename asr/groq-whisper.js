@@ -1,5 +1,3 @@
-// Fallback when Web Speech is missing (Firefox, Safari): record with MediaRecorder, send to Groq whisper-large-v3-turbo.
-// No interim text, so it runs as hold-to-talk: start() on press, stop() on release uploads and returns one final result.
 export const whisperSupported = () => typeof window !== "undefined" && !!window.MediaRecorder && !!navigator.mediaDevices?.getUserMedia;
 
 export function createGroqWhisper({ lang, groqKey, onResult, onError }) {
@@ -16,7 +14,7 @@ export function createGroqWhisper({ lang, groqKey, onResult, onError }) {
     } catch { onError("blocked"); }
   }
   async function upload(blob) {
-    if (blob.size < 2000) return; // under ~1 s of audio: treat as noise
+    if (blob.size < 2000) return;
     const fd = new FormData();
     fd.append("file", blob, "turn.webm");
     fd.append("model", "whisper-large-v3-turbo");

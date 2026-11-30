@@ -1,5 +1,3 @@
-// Example topic pack for a civic-themed event. English only: other languages fall back to these lines,
-// and a real key lets the model reply in the student's language mix anyway. Swap it in via config.js.
 export default {
   id: "civic",
   name: "Civic basics",

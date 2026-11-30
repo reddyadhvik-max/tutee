@@ -1,6 +1,3 @@
-// Free pictures for a lesson: images already used in the topic's own Wikipedia article (files live on Wikimedia Commons),
-// matched to each idea by file-name words. MediaWiki API with origin=*, no key. Only bitmap/drawing files with a clear
-// CC or public-domain licence are kept, each with author, licence and a link to its file page. No match = no picture.
 import { wikiHost } from "./sources.js";
 import { keywords } from "./topics.js";
 
@@ -8,14 +5,12 @@ const api = (lang, q) => `${wikiHost(lang)}/w/api.php?${new URLSearchParams({ fo
 const IMG_EXT = /\.(svg|png|jpe?g|gif|webp)$/i;
 const OK_MIME = /^image\/(png|jpeg|svg\+xml|gif|webp)$/;
 const OK_LICENSE = /^(cc0|cc[ -]by(?:-sa)?(?:[ -]\d(?:\.\d)?)?(?:\s|$)|public domain|pd(?:\b|-))/i;
-// Interface icons, flags, logos, maps of locator style, audio: never a teaching picture.
 const SKIP_FILE = /(logo|icon|flag[_ ]of|symbol|commons-|wiki|edit-|question[_ ]book|padlock|ambox|crystal[_ ]clear|nuvola|disambig|stub|portal|speaker|signature|coat[_ ]of[_ ]arms|map[_ ]marker|red[_ ]pog|increase|decrease|steady|loudspeaker|folder|lock-)/i;
 
 export const stripHtml = (s) => String(s || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
 const short = (s, n) => (s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…");
 const fileName = (t) => String(t).replace(/^[^:]+:/, "").replace(IMG_EXT, "").replace(/_/g, " ");
 
-// Licence filter: a picture is usable only if it is an image type we show and its licence is plainly CC or PD.
 export function licenseOk(info) {
   const m = info?.extmetadata || {};
   const lic = stripHtml(m.LicenseShortName?.value);
@@ -23,7 +18,6 @@ export function licenseOk(info) {
   return OK_LICENSE.test(lic) ? lic : "";
 }
 
-// Caption data for one file (null when the licence check fails). This is the attribution the licence requires.
 export function caption(title, info) {
   const license = licenseOk(info);
   if (!license) return null;
@@ -37,7 +31,6 @@ export function caption(title, info) {
   };
 }
 
-// Rank candidate files for one idea by shared words with the file name; diagrams (SVG/PNG) win ties. Score 0 = no match.
 export function rankFiles(files, text) {
   const kw = keywords(text, 12).map((w) => w.slice(0, 6));
   return files.map((f) => {
@@ -47,7 +40,6 @@ export function rankFiles(files, text) {
   }).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([f]) => f);
 }
 
-// Network. Resolves { header: caption|null, byIdea: { ideaText: caption } }. Never throws.
 export async function fetchImages(articleTitle, ideas, lang = "en", fetchFn = fetch) {
   const get = async (q) => { const r = await fetchFn(api(lang, q)); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
   try {
@@ -69,7 +61,6 @@ export async function fetchImages(articleTitle, ideas, lang = "en", fetchFn = fe
   } catch { return { header: null, byIdea: {} }; }
 }
 
-// Pure: imageinfo pages + candidates -> one licensed picture per idea, no picture used twice.
 export function chooseImages(pages, lead, ideas, cands) {
   const norm = (t) => String(t).replace(/_/g, " ");
   const caps = new Map(pages.map((p) => [norm(p.title), caption(p.title, p.imageinfo?.[0])]));

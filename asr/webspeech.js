@@ -1,4 +1,3 @@
-// Web Speech API adapter: continuous, interim results on, en-IN or hi-IN.
 const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
 export const webSpeechSupported = () => !!SR;
 
@@ -17,7 +16,7 @@ export function createWebSpeech({ lang, onResult, onError }) {
       onResult({ final: final.trim(), interim, confidence });
     };
     rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { want = false; onError("blocked"); } };
-    rec.onend = () => { rec = null; if (want) start(); }; // Chrome stops after silence; keep listening
+    rec.onend = () => { rec = null; if (want) start(); };
     try { rec.start(); } catch { rec = null; }
   }
   function stop() { want = false; if (rec) { const r = rec; rec = null; r.onend = null; r.abort(); } }

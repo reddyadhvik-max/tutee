@@ -1,5 +1,3 @@
-// Topic material without an LLM: a free Wikipedia article (REST summary + action API plain text, no key, CORS via origin=*)
-// or the student's pasted notes, turned into an outline deterministically. Pure except fetchWiki.
 import { LEVELS, DEFAULT_LEVEL, keywords, validateTopic } from "./topics.js";
 
 export const wikiHost = (lang) => `https://${lang === "hi" ? "hi" : "en"}.wikipedia.org`;
@@ -11,7 +9,6 @@ async function getJSON(url, fetchFn, ms = 8000) {
   finally { clearTimeout(t); }
 }
 
-// Network: search -> first non-disambiguation summary -> plain-text article + links. Resolves the raw responses or null.
 export async function fetchWiki(query, lang = "en", fetchFn = fetch) {
   const s = await getJSON(api(lang, { action: "query", list: "search", srsearch: query, srlimit: "3", srnamespace: "0" }), fetchFn);
   for (const { title } of s?.query?.search || []) {
@@ -26,20 +23,18 @@ export async function fetchWiki(query, lang = "en", fetchFn = fetch) {
 
 const JUNK_HEAD = /^(see also|references|notes|external links|further reading|bibliography|sources|citations|gallery|footnotes|explanatory notes|works cited|सन्दर्भ|संदर्भ|बाहरी कड़ियाँ|इन्हें भी देखें|टिप्पणी)/i;
 
-// Plain text with "== Heading ==" lines -> { intro: [paragraphs], sections: [{heading, text}] } (sub-sections fold into their parent).
 export function splitSections(text) {
   const intro = [], sections = [];
   let cur = null;
   for (const line of String(text).split("\n")) {
     const h = line.match(/^(={2,})\s*(.+?)\s*\1\s*$/);
     if (h) { if (h[1].length === 2) sections.push((cur = { heading: h[2], text: "" })); continue; }
-    if (!/[.!?।]\s*$/.test(line.trim()) && line.trim().length < 60) continue; // list stubs, captions
+    if (!/[.!?।]\s*$/.test(line.trim()) && line.trim().length < 60) continue;
     if (cur) cur.text += line + "\n"; else if (line.trim()) intro.push(line.trim());
   }
   return { intro, sections: sections.filter((s) => !JUNK_HEAD.test(s.heading) && s.text.trim()) };
 }
 
-// Raw Wikipedia responses -> doc for buildOutline.
 export function parseWiki({ summary, page }) {
   const p = page?.query?.pages?.[0] || {};
   const { intro, sections } = splitSections((p.extract || "").slice(0, 20000));
@@ -50,7 +45,6 @@ export function parseWiki({ summary, page }) {
   };
 }
 
-// Pasted notes -> doc. Markdown "# headings" or short heading-like lines start sections; else blank-line paragraphs.
 export function notesDoc(text, title = "") {
   const sections = [];
   let cur = { heading: "", text: "" };
@@ -66,7 +60,6 @@ export function notesDoc(text, title = "") {
   return { title: t, intro: [], sections, links: [], source: { kind: "notes", title: "your notes" } };
 }
 
-// Sentence clean-up: drop (parentheticals) and [1] markers, keep readable-length sentences.
 const sentencesOf = (t) => (String(t).replace(/\s*\([^()]*\)/g, "").replace(/\[\d+\]/g, "").match(/[^.!?।]+(?:[.!?।]+(?=\s|$)|$)/g) || [])
   .map((s) => s.replace(/\s+/g, " ").trim()).filter((s) => s.length >= 25 && /[\p{L}]{3}/u.test(s));
 const shorten = (s, n) => (s.length <= n ? s : s.slice(0, s.lastIndexOf(" ", n)) + "…");
@@ -74,10 +67,8 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const has = (text, term) => new RegExp(`(^|[^\\p{L}])${esc(term)}(?=$|[^\\p{L}])`, "iu").test(text);
 const GAP = { en: "Fill the gap:", hi: "खाली जगह भरो:", hinglish: "Gap bharo:" }, BLANK = { en: "blank", hi: "खाली", hinglish: "blank" };
 
-// Jargon: linked terms that occur in the text (most frequent first), then Capitalised phrases used mid-sentence.
 function jargonOf(doc, all) {
   const tl = doc.title.toLowerCase();
-  // Single words must be long and used in lower case somewhere (so "France" or "light" never buzz); phrases always qualify.
   const concept = (l) => /\s/.test(l) || (l.length >= 7 && (!/\p{Lu}/u.test(l[0]) || new RegExp(`(^|[^\\p{L}])${esc(l.toLowerCase())}(?=$|[^\\p{L}])`, "u").test(all)));
   const linked = doc.links.map((l) => l.replace(/\s*\(.*\)$/, "")).filter((l) => l.length > 2 && l.length <= 30 && !/^\d/.test(l) && l.toLowerCase() !== tl && concept(l) && has(all, l));
   const caps = {};
@@ -88,7 +79,6 @@ function jargonOf(doc, all) {
     .map((t) => t.toLowerCase()).filter((t) => !tl.includes(t)))].slice(0, 8);
 }
 
-// doc -> topic. Ideas: intro paragraphs, then sections; split further when there are fewer than 4. Level sets ideas and sentences.
 export function buildOutline(doc, { level = DEFAULT_LEVEL, lang = "en" } = {}) {
   const L = LEVELS[level] || LEVELS[DEFAULT_LEVEL], n = L.sentences, maxLen = level === "6-8" ? 220 : 340;
   const fit = (ss) => { const f = ss.filter((s) => s.length <= maxLen); return f.length ? f : ss; };
@@ -119,7 +109,6 @@ export function buildOutline(doc, { level = DEFAULT_LEVEL, lang = "en" } = {}) {
   return { ...t, source: doc.source };
 }
 
-// Convenience for the app: Wikipedia topic or null (nothing found / offline / too little text).
 export async function wikiTopic(query, opts = {}, fetchFn = fetch) {
   try { const raw = await fetchWiki(query, opts.lang, fetchFn); return raw ? buildOutline(parseWiki(raw), opts) : null; }
   catch { return null; }

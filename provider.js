@@ -1,19 +1,12 @@
-// All model calls go through ask(task, ctx, cfg). Providers: groq | gemini | mock (no key, no network).
-// Tasks: pip (Teach move), answer (Learn cut-in), check (Learn check question), judge (rubric, temp 0), topic (outline + jargon),
-// deeper (split one idea into 2-4 sub-ideas).
 import { PHRASES, LANGS, LEVELS, mockTopic, validateTopic, cleanIdea, keywords } from "./topics.js";
 import { CONFIG } from "./config.js";
 
 export const DEFAULTS = { provider: "mock", groqModel: "openai/gpt-oss-20b", geminiModel: "gemini-flash-lite-latest", timeoutMs: 6000 };
 
-// ---------- prompts ----------
-// The transcript goes to the model as is; it replies in whatever mix the student used (spec: Hinglish and mixed scripts).
 const langLine = (ctx) => `The student's words are raw speech-to-text, possibly mixed Hindi/English or with recognition slips; take them as is.
 Reply in the same language mix and script the student used. If unsure, use ${LANGS[ctx.lang || "en"].llm}. Spoken style: no markdown, no emoji, no lists.`;
 const outlineText = (ctx) => ctx.topic.outline.map((o, i) => `${i + 1}. ${o.idea}`).join("\n");
-// Level + focus picked on the home screen; ctx.topic for session tasks, ctx itself for the topic task.
 const levelLine = (ctx) => { const t = ctx.topic || ctx, L = LEVELS[t.level]; return `${L ? `The student is ${L.llm}.` : ""}${t.focus ? ` Their focus: "${t.focus}".` : ""}`; };
-// Pasted notes are the reference for Pip, checks and the judge when the topic was built from them.
 const notesLine = (ctx) => (ctx.topic?.notes ? `\nThe student's own study material is the reference (prefer it over general knowledge):\n"""${ctx.topic.notes.slice(0, 3000)}"""` : "");
 
 const PROMPTS = {
@@ -37,7 +30,6 @@ Question: ${ctx.chunk.check}
 Reference: ${ctx.chunk.idea}
 Be lenient about wording and grammar, strict about the idea; a half-right answer that contains the key point counts as correct. ${levelLine(ctx)}${notesLine(ctx)} ${langLine(ctx)}
 Return only JSON: {"correct": true|false, "say": "one short spoken sentence of feedback"}`,
-  // Partial credit: the model lists quoted claims with verdicts; normalizeJudge does the arithmetic (see there).
   judge: (ctx) => `You are a fair examiner. Score the student's spoken explanation of "${ctx.topic.title}" so far. ${levelLine(ctx)}
 Give PARTIAL CREDIT. Break what the student said into short claims and quote each one with their exact words.
 Mark each claim "right", "partly" or "wrong" against the reference and accepted knowledge. Correct points beyond the outline are "right" too; also list them in "extra".
@@ -64,7 +56,6 @@ ${langLine(ctx)}
 Return only JSON: {"ideas": [2-4 objects: {"idea": "one line", "explain": "2-3 plain spoken sentences", "alt": "another way, 2 sentences", "check": "one quick question", "answer": ["2-4 keywords"]}]}`,
 };
 
-// What the model sees as the conversation for each task.
 function messagesFor(task, ctx) {
   if (task === "pip") return [...(ctx.history || []).slice(-12), { role: "user", content: ctx.text }];
   if (task === "judge") return [{ role: "user", content: `Student's turns so far:\n${ctx.turns.map((t, i) => `${i + 1}. ${t}`).join("\n")}` }];
@@ -73,15 +64,12 @@ function messagesFor(task, ctx) {
   return [{ role: "user", content: ctx.text }];
 }
 const TEMP = { pip: 0.7, answer: 0.5, check: 0, judge: 0, topic: 0.4, deeper: 0.4 };
-const MAXTOK = { topic: 4000, deeper: 2000 }; // a 10-idea outline needs more room than one reply
+const MAXTOK = { topic: 4000, deeper: 2000 };
 
-// ---------- errors: every failure becomes one ApiError kind with a plain message ----------
-// kind: auth | rate | timeout | offline | network | server | bad
 export class ApiError extends Error {
   constructor(kind, detail = "", status = 0) { super(detail || kind); this.kind = kind; this.status = status; }
 }
 const NAMES = { groq: "Groq", gemini: "Gemini" };
-// test = true drops the "mock answered" half, for the Settings test button.
 export function plainError(e, provider, test = false) {
   const p = NAMES[provider] || provider;
   const [core, fallback] = ({
@@ -95,11 +83,10 @@ export function plainError(e, provider, test = false) {
   })[e.kind] || [`${p} failed.`, "Mock answered this one."];
   return test ? core : `${core} ${fallback}`;
 }
-// Groq: {error:{message,type}}. Gemini: {error:{code,message,status}}; a bad Gemini key has come back as 400 "API key not valid".
 async function httpError(r) {
   let body = {}; try { body = await r.json(); } catch {}
   const msg = String(body?.error?.message || "");
-  const salvage = body?.error?.failed_generation; // Groq json_object mode: the text it couldn't validate
+  const salvage = body?.error?.failed_generation;
   if (r.status === 401 || r.status === 403 || /api key/i.test(msg)) return new ApiError("auth", msg, r.status);
   if (r.status === 429 || r.status === 498) return new ApiError("rate", msg, r.status);
   if (salvage) return Object.assign(new ApiError("bad", msg, r.status), { salvage });
@@ -116,10 +103,7 @@ async function post(url, init) {
   try { return await r.json(); } catch { throw new ApiError("bad", "response was not JSON"); }
 }
 
-// ---------- providers (add one = add one function returning the raw text) ----------
 export const providers = {
-  // OpenAI-compatible. gpt-oss is a reasoning model: low effort keeps replies fast, and reasoning tokens
-  // share max_completion_tokens with the answer, so the cap leaves room for both.
   async groq({ system, messages, temperature, maxTokens = 1500 }, cfg, signal) {
     const j = await post("https://api.groq.com/openai/v1/chat/completions", {
       signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.groqKey}` },
@@ -131,7 +115,6 @@ export const providers = {
     if (!text) throw new ApiError("bad", `empty reply (finish: ${j?.choices?.[0]?.finish_reason})`);
     return text;
   },
-  // gemini-flash-lite-latest (2.5 Flash-Lite retired for new keys, Nov 2026). A blocked prompt returns no candidates; thought parts are skipped.
   async gemini({ system, messages, temperature, maxTokens = 1500 }, cfg, signal) {
     const j = await post(`https://generativelanguage.googleapis.com/v1beta/models/${cfg.geminiModel || DEFAULTS.geminiModel}:generateContent`, {
       signal, headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.geminiKey },
@@ -149,7 +132,6 @@ export const providers = {
 
 export const keyFor = (cfg) => (cfg.provider === "groq" ? cfg.groqKey : cfg.provider === "gemini" ? cfg.geminiKey : "");
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
-// cfg.mockUntil / cfg.mockReason are set after an auth (until settings change) or rate-limit (60 s) failure.
 export const isMock = (cfg) => !providers[cfg.provider] || !keyFor(cfg) || offline() || Date.now() < (cfg.mockUntil || 0);
 export function mockReason(cfg) {
   if (!providers[cfg.provider] || !keyFor(cfg)) return "nokey";
@@ -157,7 +139,6 @@ export function mockReason(cfg) {
   return Date.now() < (cfg.mockUntil || 0) ? cfg.mockReason : "";
 }
 
-// onFallback(message, kind) is called whenever mock had to stand in for a real call.
 export async function ask(task, ctx, cfg = DEFAULTS, onFallback = () => {}) {
   if (isMock(cfg)) return MOCK[task](ctx);
   const ctl = new AbortController();
@@ -176,7 +157,6 @@ export async function ask(task, ctx, cfg = DEFAULTS, onFallback = () => {}) {
   } finally { clearTimeout(to); }
 }
 
-// Settings "Test connection": one tiny call, no fallback. Resolves { ok, message }.
 export async function testConnection(cfg) {
   if (!providers[cfg.provider]) return { ok: true, message: "Mock mode needs no connection. Pick Groq or Gemini to test a key." };
   if (!keyFor(cfg)) return { ok: false, message: `Paste your ${NAMES[cfg.provider]} key first.` };
@@ -192,8 +172,6 @@ export async function testConnection(cfg) {
   } finally { clearTimeout(to); }
 }
 
-// ---------- robust JSON ----------
-// Models wrap JSON in fences, add prose, or leave trailing commas. Throws when nothing usable is found.
 export function parseJSON(raw) {
   if (raw && typeof raw === "object") return raw;
   let s = String(raw ?? "").replace(/```(?:json)?/gi, "").trim();
@@ -209,9 +187,6 @@ const strList = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(String).filter(
 const needSay = (o) => { if (typeof o.say !== "string" || !o.say.trim()) throw new Error("no say"); return o.say.trim(); };
 const MOVES = ["flag", "why", "example", "flaw", "pop"];
 
-// Model output -> scores. With quoted claims, the code (not the model) sets correct: R = right + half of partly,
-// W = wrong + half of partly, correct = 10*R/(R+W), at least 2 when anything right was said, 0 only when nothing was.
-// Quotes must really be in the student's words, else that claim is dropped as invented evidence.
 const norm = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 export function normalizeJudge(o, ctx = {}) {
   if (!o || typeof o !== "object") throw new Error("judge not an object");
@@ -243,7 +218,7 @@ const CLEAN = {
   answer: (o) => ({ say: needSay(o) }),
   check: (o) => ({ correct: o.correct === true || o.correct === "true", say: typeof o.say === "string" ? o.say : "" }),
   judge: (o, ctx) => normalizeJudge(o, ctx),
-  topic: (o, ctx) => validateTopic(o, ctx.title), // 4-10 clean ideas or throw -> fallback
+  topic: (o, ctx) => validateTopic(o, ctx.title),
   deeper: (o) => {
     const ideas = (Array.isArray(o.ideas) ? o.ideas : []).map(cleanIdea).filter(Boolean).slice(0, 4);
     if (ideas.length < 2) throw new Error("need 2+ sub-ideas");
@@ -251,17 +226,14 @@ const CLEAN = {
   },
 };
 
-// ---------- mock: scripted from the topic outline, deterministic, no key ----------
 const words = (s) => (s.toLowerCase().match(/[\p{L}\p{M}]{4,}/gu) || []);
 const STOP = new Set(["that", "this", "with", "from", "they", "them", "their", "there", "what", "when", "which", "into", "your", "have", "about", "does", "just", "like", "then", "than", "also", "only", "very", "much", "some", "each", "makes", "make", "used"]);
-// An outline idea counts as covered when the student used 2+ of its content words (or 1 if it has few).
 export function coverage(text, outline) {
   const said = new Set(words(text));
   return outline.map((o) => { const k = words(o.idea).filter((w) => !STOP.has(w)); const hit = k.filter((w) => said.has(w)).length; return hit >= Math.min(2, k.length); });
 }
 const P = (ctx) => PHRASES[ctx.lang || "en"] || PHRASES.en;
 const splitS = (t) => (String(t).match(/[^.!?।]+[.!?।]*/g) || []).map((s) => s.trim()).filter((s) => s.length > 15);
-// Student sentences that hit no outline idea but share 2+ words with the topic's own text: credit, not ignored.
 function extraPoints(all, topic) {
   const pool = new Set(words(topic.outline.map((o) => [o.explain, o.alt, ...(o.more || [])].join(" ")).join(" ")).filter((w) => !STOP.has(w)));
   return all.split(/[.?!।]+/).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 4)
@@ -291,7 +263,6 @@ export const MOCK = {
     if (/slow|again|repeat|phir|dobara|फिर/.test(q)) return { say: ctx.chunk.explain };
     if (/example|udaharan|उदाहरण|real/.test(q)) return { say: ctx.chunk.alt };
     if (/why|kyun|क्यों|how|kaise/.test(q)) return { say: `${P(ctx).goodQ} ${ctx.chunk.alt}` };
-    // Off-outline question: answer with the topic sentence that shares the most words with it.
     const qk = words(q).filter((w) => !STOP.has(w));
     const pool = ctx.topic.outline.flatMap((o) => [...splitS(o.explain), ...splitS(o.alt), ...(o.more || [])]);
     const best = pool.map((s) => [s, qk.filter((w) => s.toLowerCase().includes(w)).length]).sort((a, b) => b[1] - a[1])[0];
@@ -299,7 +270,7 @@ export const MOCK = {
     return { say: `${P(ctx).inShort} ${ctx.chunk.idea}` };
   },
   check(ctx) {
-    const flat = (t) => String(t).toLowerCase().replace(/[-‐–]/g, " "); // "information-carrying" == "information carrying"
+    const flat = (t) => String(t).toLowerCase().replace(/[-‐–]/g, " ");
     const a = flat(ctx.text), keys = ctx.chunk.answer || [];
     const correct = keys.length ? keys.some((k) => a.includes(flat(k))) : a.split(/\s+/).length >= 4;
     return { correct, say: correct ? P(ctx).right : P(ctx).wrong };
@@ -322,7 +293,6 @@ export const MOCK = {
     };
   },
   topic: (ctx) => mockTopic(ctx.title),
-  // Go deeper with no key: the idea's leftover source sentences become sub-ideas; else two generic angles.
   deeper(ctx) {
     const c = ctx.chunk, short = (t) => (t.length > 160 ? t.slice(0, 157) + "…" : t);
     const mk = (idea, explain) => ({ idea: short(idea), explain, alt: explain, check: `Can you explain this: ${short(idea)}`, answer: keywords(idea) });

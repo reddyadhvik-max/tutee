@@ -1,4 +1,3 @@
-// Tutee app glue: home screen, session wiring (ASR -> turn manager -> mode -> TTS), Clarity Card, settings.
 import { TOPICS, PHRASES, LANGS, LEVELS, DEFAULT_LEVEL, mockTopic, localTopic } from "./topics.js";
 import { wikiTopic, notesTopic } from "./sources.js";
 import { fetchImages } from "./images.js";
@@ -20,7 +19,6 @@ const readCfg = () => { try { return JSON.parse(store.get("tutee.cfg") || "{}");
 let cfg = { ...DEFAULTS, groqKey: "", geminiKey: "", headphones: false, holdOnly: false, mute: false, voice: "", ...readCfg() };
 if (new URLSearchParams(location.search).has("mute")) cfg.mute = true;
 
-// sid changes on every new/ended session so late async callbacks from an old session do nothing.
 const S = { sid: 0, mode: null, lang: "en", topic: null, session: null, asr: null, turn: null, waiter: null, queue: [], busy: false, resultAt: 0, last: null };
 const ask = (task, ctx) => rawAsk(task, ctx, cfg, (msg) => { toast(msg); updateMockNotice(); });
 const P = () => PHRASES[S.lang];
@@ -29,8 +27,6 @@ const curLevel = () => document.querySelector("input[name=level]:checked")?.valu
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33) ^ t.charCodeAt(i); return (h >>> 0).toString(36); };
 const link = (href, text) => { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = text; return a; };
 
-// ---------- small UI helpers ----------
-// View switch: View Transitions API when available, else a CSS slide-in (.enter). Then re-run the staggered entrance.
 function show(view) {
   const swap = () => { for (const v of ["home", "session", "clarity"]) $("#" + v).hidden = v !== view; document.body.dataset.view = view; reveal($("#" + view)); };
   if (document.startViewTransition && document.body.dataset.view !== view) return void document.startViewTransition(swap);
@@ -53,7 +49,6 @@ function countUp(el, to, ms = 700) {
   const step = (t) => { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) el._raf = requestAnimationFrame(step); };
   el._raf = requestAnimationFrame(step);
 }
-// Skeleton bubble while Pip waits on the model; shown at least 300 ms so it never just flashes.
 async function thinking(promise) {
   const li = document.createElement("li"); li.className = "msg pip thinking"; li.setAttribute("aria-label", "Pip is thinking");
   li.append(document.createElement("i"), document.createElement("i"));
@@ -78,7 +73,7 @@ const STATUS = {
 };
 function setState(s) { document.body.dataset.state = s; $("#status").textContent = STATUS[s]; }
 const MOCK_WHY = {
-  nokey: `No API key, so ${CONFIG.persona} uses scripted replies.`,
+  nokey: `API key not set, so ${CONFIG.persona} uses scripted replies.`,
   offline: `You're offline, so ${CONFIG.persona} uses scripted replies until the network is back.`,
   auth: `The provider rejected your key, so ${CONFIG.persona} uses scripted replies. Check the key in Settings.`,
   rate: `Free limit reached, so ${CONFIG.persona} uses scripted replies for a minute.`,
@@ -91,15 +86,12 @@ function updateMockNotice() {
 }
 addEventListener("online", updateMockNotice); addEventListener("offline", updateMockNotice);
 
-// ---------- mic ----------
 function micOn() { if (S.asr?.continuous && !cfg.holdOnly) S.asr.start(); }
 function micOff() { S.asr?.stop(); }
 function micNote(t) { $("#micText").textContent = t; $("#micNote").hidden = !t; }
 
-// ---------- speaking + barge-in ----------
 async function say(text, kind = "", cls = kind) {
   const sid = S.sid;
-  // Learn chunks: consecutive sentences of one chunk share a bubble, so the explanation reads as a paragraph.
   const key = `${kind}:${S.session?.idx}`;
   if (["chunk", "reexplain", "hook"].includes(kind) && S.last?.key === key) S.last.el.textContent += " " + text;
   else {
@@ -107,7 +99,7 @@ async function say(text, kind = "", cls = kind) {
     if (kind === "chunk" && S.pendingFig) { const li = document.createElement("li"); li.className = "fig-msg"; li.append(figureEl(S.pendingFig)); $("#log").append(li); S.pendingFig = null; }
   }
   setState("speaking");
-  if (!cfg.headphones) micOff(); // speakers: no echo cancel for our own TTS, so Pip would hear itself
+  if (!cfg.headphones) micOff();
   const finished = await tts.speak(text, LANGS[S.lang].tts, cfg.mute, cfg.voice);
   if (sid !== S.sid) return false;
   setState("listening"); micOn();
@@ -118,13 +110,11 @@ function bargeIn() {
   tts.cancel(); bubble("sys", "you cut in"); S.last = null; micOn();
 }
 
-// ---------- turn handling ----------
 function onAsr(r) {
   S.resultAt = performance.now();
-  if (tts.speaking() && isCutIn(r.final || r.interim)) bargeIn(); // only reachable with headphones on
+  if (tts.speaking() && isCutIn(r.final || r.interim)) bargeIn();
   S.turn.result(r);
 }
-// A cough or a lone "um" shouldn't stop Pip: cut in on 2+ words, or one clear stop word.
 const isCutIn = (t) => t.trim().split(/\s+/).length >= 2 || /^(wait|stop|sorry|hold|ruko|रुको|रुकिए|suno|सुनो)(?=\s|$)/i.test(t.trim());
 function onInterim(text) {
   $("#live").textContent = text;
@@ -147,7 +137,7 @@ function onTurn(text) {
   $("#live").textContent = ""; $("#heardNote").hidden = true;
   bubble("you", text); S.last = null;
   if (S.mode === "learn") {
-    if (tts.speaking()) tts.cancel(); // a finished turn while Pip talks is a cut-in
+    if (tts.speaking()) tts.cancel();
     if (S.waiter) S.waiter(text); else S.queue.push(text);
   } else { S.queue.push(text); drain(); }
 }
@@ -157,7 +147,6 @@ function onGarbled(text) {
   $("#say").value = text; $("#heardNote").hidden = false; $("#say").focus();
 }
 
-// Teach: one turn at a time; Pip and the judge run in parallel inside Teach.turn.
 async function drain() {
   if (S.mode !== "teach" || S.busy || !S.queue.length) return;
   const sid = S.sid, text = S.queue.shift();
@@ -175,7 +164,6 @@ async function drain() {
   S.busy = false; drain();
 }
 
-// Learn talks to the page through this io object (see modes/learn.js).
 const learnIo = {
   say: (text, kind) => say(text, kind, kind === "check" ? "check" : ""),
   progress: (i, n, c) => { setMeter((i / n) * 100); S.pendingFig = S.images?.byIdea?.[c?.idea] || null; },
@@ -186,15 +174,12 @@ const learnIo = {
     return new Promise((res) => {
       let t;
       const finish = (v) => { S.waiter = null; clearTimeout(t); if (S.turn) S.turn.allowShort = false; res(v); };
-      // Don't time out while the student is mid-sentence or holding the talk button.
       const arm = (d) => (t = setTimeout(() => (S.turn?.text || S.turn?.holding ? arm(400) : finish(null)), d));
       S.waiter = finish; arm(ms);
     });
   },
 };
 
-// ---------- topics ----------
-// Demo topics are suggestion chips under the main input; tapping one fills it in.
 function renderTopics() {
   const lang = curLang();
   $("#topicOptions").replaceChildren(...Object.keys(TOPICS).map((k) => {
@@ -212,7 +197,6 @@ function renderLevels() {
 }
 const demoKey = (t, lang) => Object.keys(TOPICS).find((k) => [k, TOPICS[k].title, localTopic(k, lang).title].some((x) => x.toLowerCase() === t));
 
-// Skeleton "Preparing your lesson" card while the outline is built; shown at least 300 ms so it never just flashes.
 async function preparing(label, work) {
   $("#prepWhat").textContent = label; $("#preparing").hidden = false; reveal($("#home"));
   $("#preparing").scrollIntoView({ block: "nearest", behavior: reduced.matches ? "auto" : "smooth" });
@@ -220,8 +204,6 @@ async function preparing(label, work) {
   finally { $("#preparing").hidden = true; }
 }
 
-// Typed topic -> outline. Order: demo pack (no key, or default level and no focus) > cache > LLM (with a key)
-// > pasted notes > Wikipedia > generic outline. Cached per language + level + focus + topic (+ notes hash).
 async function resolveTopic(lang) {
   const typed = $("#customTopic").value.trim(), focus = $("#focus").value.trim(), notes = $("#notes").value.trim(), level = curLevel();
   if (!typed && !notes) { toast("Type a topic, or tap a suggestion."); $("#customTopic").focus(); return null; }
@@ -245,7 +227,6 @@ async function resolveTopic(lang) {
   });
 }
 
-// ---------- open images (Wikipedia/Commons, licensed, attributed) ----------
 function figureEl(cap, cls = "fig") {
   const f = document.createElement("figure"); f.className = cls; fillFig(f, cap); return f;
 }
@@ -257,7 +238,6 @@ function fillFig(f, cap) {
   fc.append(link(cap.page, cap.title), ` · ${cap.author} · `, cap.licenseUrl ? link(cap.licenseUrl, cap.license) : cap.license);
   f.replaceChildren(img, fc); f.classList.remove("loaded"); f.hidden = false;
 }
-// Background, never blocks the lesson. Cached per language + outline.
 async function loadImages(topic, lang, sid) {
   const k = `tutee.img.${lang}.${hash(topic.title + topic.outline.map((o) => o.idea).join("|"))}`;
   let r = null; try { r = JSON.parse(store.get(k)); } catch {}
@@ -279,7 +259,6 @@ function sourceLine(topic) {
   else el.hidden = true;
 }
 
-// Say a topic on the home screen: one Web Speech phrase in the picked language fills the box.
 function sayTopic() {
   const b = $("#sayTopic");
   if (!webSpeechSupported()) return toast("Speech input needs Chrome or Edge. Type the topic instead.");
@@ -293,7 +272,6 @@ function sayTopic() {
   setTimeout(() => { if (b._asr) done(); }, 8000);
 }
 
-// ---------- session ----------
 async function start(mode) {
   const lang = document.querySelector("input[name=lang]:checked").value;
   const btns = [$("#startLearn"), $("#startTeach")]; btns.forEach((b) => (b.disabled = true));
@@ -326,7 +304,7 @@ async function start(mode) {
   }
 }
 function asrError(code) {
-  if (code === "blocked") { S.asr = null; micNote("Mic is blocked. Allow it from the address bar, or type below."); }
+  if (code === "blocked") { S.asr = null; micNote(isSecureContext ? "Mic is blocked. Allow it from the address bar, or type below." : "The mic needs https or localhost. Open http://localhost:3000, or type below."); }
   else toast("Speech service unreachable. Type below, or check your network.");
 }
 function stopSession() {
@@ -354,7 +332,6 @@ function finish(card) {
   setTimeout(() => countUp($("#cardScore"), card.score, 900), 250);
 }
 
-// ---------- settings ----------
 function openSettings() {
   for (const k of ["provider", "groqKey", "geminiKey"]) $("#" + k).value = cfg[k] || "";
   for (const k of ["headphones", "holdOnly", "mute"]) $("#" + k).checked = !!cfg[k];
@@ -363,7 +340,6 @@ function openSettings() {
   $("#settings").classList.remove("closing");
   $("#settings").showModal();
 }
-// Voice picker: installed voices for the picked language, most natural first.
 function fillVoices() {
   const list = tts.rankVoices(tts.voices(), LANGS[curLang()].tts), sel = $("#voice");
   sel.replaceChildren(new Option(list[0] ? `Auto (${list[0].name})` : "Auto (browser default)", ""), ...list.map((v) => new Option(`${v.name} · ${v.lang}`, v.voiceURI)));
@@ -372,7 +348,6 @@ function fillVoices() {
 const PREVIEW = { en: `Hi, I'm ${CONFIG.persona}. Shall we learn something new today? It takes about 5 minutes.`, hi: `नमस्ते, मैं ${CONFIG.persona} हूँ। आज कुछ नया सीखें?`, hinglish: `Hi, main ${CONFIG.persona} hoon. Aaj kuch naya seekhein?` };
 $("#previewVoice").onclick = () => tts.speak(PREVIEW[curLang()], LANGS[curLang()].tts, false, $("#voice").value);
 if (typeof speechSynthesis !== "undefined") speechSynthesis.addEventListener?.("voiceschanged", () => { if ($("#settings").open) fillVoices(); });
-// Drawer slides out before the dialog actually closes.
 function closeSettings(value) {
   const d = $("#settings"); if (d.classList.contains("closing")) return;
   d.classList.add("closing");
@@ -380,19 +355,18 @@ function closeSettings(value) {
 }
 $("#settings form").addEventListener("submit", (e) => { e.preventDefault(); closeSettings(e.submitter?.value || "cancel"); });
 $("#settings").addEventListener("cancel", (e) => { e.preventDefault(); closeSettings("cancel"); });
-$("#settings").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeSettings("cancel"); }); // backdrop click
+$("#settings").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeSettings("cancel"); });
 $("#settings").addEventListener("close", () => {
-  if (!S.mode || $("#session").hidden) tts.cancel(); // stop a voice preview
+  if (!S.mode || $("#session").hidden) tts.cancel();
   if ($("#settings").returnValue !== "save") return;
   for (const k of ["provider", "groqKey", "geminiKey", "voice"]) cfg[k] = $("#" + k).value.trim();
   for (const k of ["headphones", "holdOnly", "mute"]) cfg[k] = $("#" + k).checked;
   const { provider, groqKey, geminiKey, headphones, holdOnly, mute, voice } = cfg;
-  cfg.mockUntil = 0; cfg.mockReason = ""; // a saved key gets a fresh chance after an auth or rate-limit failure
+  cfg.mockUntil = 0; cfg.mockReason = "";
   store.set("tutee.cfg", JSON.stringify({ provider, groqKey, geminiKey, headphones, holdOnly, mute, voice }));
-  updateMockNotice(); toast(isMock(cfg) ? "Saved. Mock mode (no key for this provider)." : `Saved. Using ${cfg.provider}.`);
+  updateMockNotice(); toast(isMock(cfg) ? "Saved. API key not set, so Pip uses scripted replies." : `Saved. Using ${cfg.provider}.`);
 });
 
-// Test connection: uses the values typed in the form, saved or not.
 $("#testConn").onclick = async () => {
   const b = $("#testConn"), out = $("#testResult");
   const draft = { ...cfg, provider: $("#provider").value, groqKey: $("#groqKey").value.trim(), geminiKey: $("#geminiKey").value.trim() };
@@ -401,11 +375,9 @@ $("#testConn").onclick = async () => {
   b.disabled = false; out.className = `test-result ${r.ok ? "ok" : "bad"}`; out.textContent = r.message;
 };
 
-// ---------- config: name, persona, colours, features, default language ----------
 function applyConfig() {
   document.title = CONFIG.appName;
   $("#appName").textContent = CONFIG.appName; $("#tagline").textContent = CONFIG.tagline;
-  // The HTML is written with "Pip"; swap in the configured persona in text and labels.
   if (CONFIG.persona !== "Pip") {
     const re = /\bPip\b/g, w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) { const t = n.data.replace(re, CONFIG.persona); if (t !== n.data) n.data = t; }
@@ -424,22 +396,19 @@ function applyConfig() {
   const r = document.querySelector(`input[name=lang][value="${CONFIG.defaultLang}"]`); if (r) r.checked = true;
 }
 
-// ---------- wiring ----------
 applyConfig();
-// Offline: the service worker caches the static files so mock mode works with no network. Skipped on file://.
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 renderTopics(); renderLevels(); updateMockNotice(); show("home"); setState("idle");
 document.querySelectorAll("input[name=lang]").forEach((r) => r.addEventListener("change", renderTopics));
 document.querySelector("[data-open-settings]").onclick = openSettings;
 $("#typeInstead").onclick = () => $("#say").focus();
-if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices(); // voices load lazily
+if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices();
 $("#openSettings").onclick = openSettings;
 $("#sayTopic").onclick = sayTopic;
 $("#startLearn").onclick = () => start("learn");
 $("#startTeach").onclick = () => start("teach");
 $("#customTopic").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("#startLearn").disabled) start(CONFIG.features.learn ? "learn" : "teach"); });
 $("#notes").addEventListener("input", () => ($("#notesCount").textContent = $("#notes").value.length.toLocaleString("en-IN")));
-// Learn: the buttons say what a student could say out loud.
 const learnSays = (t) => () => { if (S.mode !== "learn" || !S.session) return; bargeIn(); onTurn(t); };
 $("#deeperBtn").onclick = learnSays("go deeper");
 $("#skipBtn").onclick = learnSays("skip");
@@ -465,7 +434,7 @@ hold.addEventListener("pointerdown", (e) => {
 const release = () => {
   if (!hold.classList.contains("held")) return;
   hold.classList.remove("held");
-  S.turn.hold(false); // releasing ends the turn now, no 1.1 s wait
+  S.turn.hold(false);
   if (cfg.holdOnly || !S.asr?.continuous) S.asr?.stop();
 };
 hold.addEventListener("pointerup", release);
