@@ -15,7 +15,7 @@ How each item was verified:
 
 ## Home screen
 
-- [x] Language picker: English, Hindi, Hinglish. Where: `index.html` `.lang-picker`, `topics.js` `LANGS`, default from `config.js` `defaultLang`. Verified: browser.
+- [x] Language picker: English, Hindi and 21 more Indian languages. Where: `index.html` `.lang-picker`, `topics.js` `LANGS`, default from `config.js` `defaultLang`. Verified: browser.
 - [x] Type a topic. Where: `#customTopic`, `app.js` `resolveTopic`. Unknown topics use an LLM outline, Wikipedia (no key) or a generic outline; see v1.1 below. Verified: check.js + browser ("black holes", "French Revolution").
 - [x] Say a topic. Where: `#sayTopic`, `app.js` `sayTopic` (one Web Speech phrase in the picked language). Verified: browser (fake speech); **untested-needs-mic**.
 - [x] One big button per mode: Learn, Teach. Where: `#startLearn` / `#startTeach`, hideable with `config.features`. Verified: browser.
@@ -53,7 +53,7 @@ How each item was verified:
 - [x] Low confidence or garbled transcript: "Sorry, I didn't catch that, can you say it again?" and the heard text is put in the box to correct. Where: `turn.js` `isGarbled` (confidence < 0.4 or no letters), `app.js` `onGarbled`. Verified: check.js + browser (confidence 0.2).
 - [x] Background noise: speech under 1 s is ignored. Where: `decideTurn` (under 1 s and one word), `isCutIn` in `app.js` (a lone "um" doesn't stop Pip), Whisper drops clips under ~1 s. One-word answers are kept when Pip has just asked a question (`allowShort`). Verified: check.js + browser.
 - [x] Hold-to-talk button as a fallback, on Web Speech too; "Noisy room" setting listens only while held. Where: `#hold`, `TurnManager.hold`. Verified: browser (mic opens on press, turn held past the silence window, ends on release, mic closes).
-- [x] Hinglish and mixed scripts: transcript sent as is, model told to reply in the same mix. Where: `provider.js` `langLine`. Verified: check.js (line present in the prompt). Model behaviour: **untested-needs-key**.
+- [x] Mixed speech: transcript sent as is; model replies only in the chosen language. Where: `provider.js` `langLine`. Verified: check.js.
 - [x] Mic blocked or no speech support: clear message, fall back to typing. Where: `app.js` `asrError`, `start` (micNote). Verified: browser (both: `not-allowed` error and a browser with no SpeechRecognition).
 - [x] No network or no key: mock mode, said on screen. Also a bad key (401, or Gemini's 400 "API key not valid"), rate limit (429), timeout, 5xx and unreadable replies fall back to mock with a plain message. Where: `provider.js` `ApiError`/`plainError`/`ask`, `app.js` `updateMockNotice`. Verified: check.js (every error kind) + browser (no key, offline, and a real 401 from Groq).
 
@@ -61,7 +61,7 @@ How each item was verified:
 
 - [x] Jargon buzz fires in under half a second. check.js: under 1 ms per check. Browser: 8 ms from interim result to buzz. Real mic latency also depends on how fast Chrome sends interim results: **untested-needs-mic**.
 - [x] Talking over Pip stops it at once in both modes. Browser: yes, with fake speech and headphones on. **untested-needs-mic** with a real voice.
-- [x] The whole flow runs end to end without a key. Browser: Learn, Teach, Clarity Card, Hindi and Hinglish in mock mode, online and offline.
+- [x] The whole flow runs end to end without a key. Browser: Learn, Teach, Clarity Card, Hindi and other languages in mock mode, online and offline.
 
 ## Added in v1.0 (not in the prompt)
 

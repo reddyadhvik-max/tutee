@@ -156,13 +156,12 @@ const ok = (name) => console.log("ok -", name);
 }
 {
   for (const k of Object.keys(TOPICS)) {
-    for (const lang of ["en", "hi", "hinglish"]) {
+    for (const lang of ["en", "hi"]) {
       const t = lang === "en" ? TOPICS[k] : TOPIC_I18N[k]?.[lang];
       assert.ok(t?.title && t.jargon.length >= 3 && t.outline.length === 5, `${k}/${lang} present`);
       for (const o of t.outline) assert.ok(o.idea && o.explain && o.alt && o.check && o.answer.length, `${k}/${lang} idea complete`);
     }
     assert.ok(/[\u0900-\u097F]/.test(TOPIC_I18N[k].hi.outline[0].explain), `${k}/hi is Devanagari`);
-    assert.ok(!/[\u0900-\u097F]/.test(TOPIC_I18N[k].hinglish.outline[0].explain), `${k}/hinglish is Roman`);
   }
   const hi = localTopic("photosynthesis", "hi");
   assert.equal(findUnexplained("पौधे में क्लोरोफिल होता है जो पत्ती को हरा बनाता", hi.jargon, new Set()), "क्लोरोफिल", "Hindi buzz");
@@ -182,7 +181,7 @@ const ok = (name) => console.log("ok -", name);
   let cfg = { provider: "groq", groqKey: "k" };
   assert.equal((await ask("pip", ctx, cfg)).say, "Why though?", "groq happy path");
   assert.equal(seen.body.reasoning_effort, "low"); assert.ok(seen.body.max_completion_tokens && seen.body.response_format.type === "json_object");
-  assert.ok(seen.body.messages[0].content.includes("You are Pip") && seen.body.messages[0].content.includes("same language mix"), "persona + language-mix line in prompt");
+  assert.ok(seen.body.messages[0].content.includes("You are Pip") && seen.body.messages[0].content.includes("Reply only in English"), "persona + chosen-language line in prompt");
   globalThis.fetch = async (url, init) => { seen = { url, body: JSON.parse(init.body), headers: init.headers }; return reply(200, { candidates: [{ content: { parts: [{ text: "thinking...", thought: true }, { text: '{"say":"Hmm, why?","move":"why"}' }] } }] })(); };
   cfg = { provider: "gemini", geminiKey: "g" };
   assert.equal((await ask("pip", ctx, cfg)).say, "Hmm, why?", "gemini happy path");
@@ -234,7 +233,7 @@ const ok = (name) => console.log("ok -", name);
   for (const f of readdirSync(new URL("./topics/", import.meta.url)).filter((f) => f.endsWith(".js"))) {
     const p = (await import(`./topics/${f}`)).default;
     validatePack(p);
-    for (const [k, t] of Object.entries(p.topics)) for (const lang of ["en", "hi", "hinglish"]) {
+    for (const [k, t] of Object.entries(p.topics)) for (const lang of ["en", "hi"]) {
       const lt = { ...t, ...(p.i18n?.[k]?.[lang] || {}) };
       assert.ok(lt.outline.length >= 3 && lt.jargon.length, `${f}:${k}/${lang} usable (falls back to English)`);
     }

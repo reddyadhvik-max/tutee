@@ -7,7 +7,7 @@ Tutee is a study app you use by talking. Pip, the study partner, has two modes:
 
 You can study **any topic**: type or say it on the home screen ("What do you want to learn?"), pick a level (Class 6-8, Class 9-12, College, Expert), optionally add a focus ("for JEE", "exam tomorrow") and paste your own notes or a chapter. The demo topics are just suggestions.
 
-A separate judge scores each turn and moves the Understanding meter. At the end you get a Clarity Card: what went well, where you were vague, and three questions to try again later. It works in English, Hindi and Hinglish.
+A separate judge scores each turn and moves the Understanding meter. At the end you get a Clarity Card: what went well, where you were vague, and three questions to try again later. It works in English, Hindi and 21 more Indian languages.
 
 ## Run it locally
 
@@ -95,7 +95,7 @@ Your keys, settings, notes and saved topics stay in your browser (localStorage).
 Everything event-specific is in two places, so you don't touch any logic file:
 
 1. **`config.js`**: app name, tagline, persona name (`Pip`), who the persona plays (`learnerRole`, `tutorRole`), default language, feature flags (`learn`, `teach`, `judge`, `whisper`) and colour overrides for the CSS tokens in `style.css` (`--accent`, `--bg`, `--ink`, ...; keep STYLE.md's no orange/amber/yellow rule).
-2. **A topic pack in `topics/`**: copy `topics/science.js` (or the small `topics/civic.js`) to e.g. `topics/health.js`, set `id`, `name`, `audience` (goes into the prompt that builds outlines for typed topics) and your topics. Each topic needs a title, a jargon list (what the buzzer listens for) and 3 to 5 outline ideas with `idea`, `explain`, `alt`, `check` and `answer` keywords. Hindi/Hinglish versions under `i18n` are optional; missing ones fall back to English. Then change the one import line at the top of `config.js`.
+2. **A topic pack in `topics/`**: copy `topics/science.js` (or the small `topics/civic.js`) to e.g. `topics/health.js`, set `id`, `name`, `audience` (goes into the prompt that builds outlines for typed topics) and your topics. Each topic needs a title, a jargon list (what the buzzer listens for) and 3 to 5 outline ideas with `idea`, `explain`, `alt`, `check` and `answer` keywords. Versions in other languages under `i18n` are optional; missing ones fall back to English. Then change the one import line at the top of `config.js`.
 
 Then:
 - `node check.js` validates every pack in `topics/` and tells you which field is missing.

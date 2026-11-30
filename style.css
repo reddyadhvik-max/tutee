@@ -87,6 +87,7 @@ body[data-view=session] .mock-notice { max-width:1128px; }
 .demo-msg { max-width:88%; padding:14px 18px; border-radius:20px; font-size:17px; line-height:1.4; animation:msgIn .6s var(--ease) both; }
 .demo-msg.pip { background:#1C1C1C; border-bottom-left-radius:6px; }
 .demo-msg.pip::before { content:"Pip"; display:block; font:400 11px/1 var(--wide); text-transform:uppercase; letter-spacing:.05em; color:var(--orange); margin-bottom:6px; }
+.demo-msg.sys { align-self:center; padding:6px 14px; font:400 11px/1.2 var(--wide); text-transform:uppercase; letter-spacing:.05em; color:var(--orange); border:1px solid #333; border-radius:999px; }
 .demo-msg.you { align-self:flex-end; background:var(--orange); color:var(--ink); border-bottom-right-radius:6px; font-weight:500; }
 .demo-wave { display:flex; align-items:center; gap:5px; height:36px; }
 .demo-wave i { width:6px; height:100%; border-radius:3px; background:var(--orange); animation:eq 1.1s ease-in-out infinite; }

@@ -28,7 +28,8 @@ const curBoard = () => (LEVELS[curLevel()]?.school ? $("#board").value : "");
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33) ^ t.charCodeAt(i); return (h >>> 0).toString(36); };
 const link = (href, text) => { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = text; return a; };
 
-function show(view) {
+function show(view, push = true) {
+  if (push && document.body.dataset.view && document.body.dataset.view !== view) history.pushState({ view }, "");
   const swap = () => { for (const v of ["landing", "home", "choose", "session", "clarity"]) $("#" + v).hidden = v !== view; document.body.dataset.view = view; window.scrollTo(0, 0); reveal($("#" + view)); };
   if (document.startViewTransition && document.body.dataset.view !== view) return void document.startViewTransition(swap);
   swap(); const el = $("#" + view); el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter");
@@ -175,7 +176,7 @@ const learnIo = {
     return new Promise((res) => {
       let t;
       const finish = (v) => { S.waiter = null; clearTimeout(t); if (S.turn) S.turn.allowShort = false; res(v); };
-      const arm = (d) => (t = setTimeout(() => (S.turn?.text || S.turn?.holding ? arm(400) : finish(null)), d));
+      const arm = (d) => (t = setTimeout(() => (S.turn?.text || S.turn?.holding || $("#say").value.trim() ? arm(400) : finish(null)), d));
       S.waiter = finish; arm(ms);
     });
   },
@@ -191,13 +192,13 @@ function renderTopics() {
 }
 function renderLangs() {
   $("#langOptions").replaceChildren(...Object.entries(LANGS).map(([k, L]) => {
-    const l = document.createElement("label"); l.className = "pill lang-pill"; l.lang = k === "hinglish" ? "en" : k;
+    const l = document.createElement("label"); l.className = "pill lang-pill"; l.lang = k;
     l.innerHTML = `<input type="radio" name="lang" value="${k}" ${k === "en" ? "checked" : ""}> `;
     const n = document.createElement("span"); n.className = "native"; n.textContent = L.native; l.append(n);
     if (L.native !== L.label) { const e = document.createElement("small"); e.textContent = L.label; l.append(e); }
     return l;
   }));
-  $("#langMarquee").replaceChildren(...[0, 1].flatMap(() => Object.values(LANGS).filter((L) => L.native !== "Hinglish").map((L) => { const sp = document.createElement("span"); sp.textContent = L.native; return sp; })));
+  $("#langMarquee").replaceChildren(...[0, 1].flatMap(() => Object.values(LANGS).map((L) => { const sp = document.createElement("span"); sp.textContent = L.native; return sp; })));
   $("#board").replaceChildren(...BOARDS.map((b) => new Option(b.label, b.id)));
 }
 function syncBoard() { $("#boardField").hidden = !LEVELS[curLevel()]?.school; }
@@ -301,7 +302,7 @@ async function start(mode) {
   sourceLine(topic); $("#topicFig").hidden = true; $("#topicFig").replaceChildren();
   $("#deeperBtn").hidden = $("#skipBtn").hidden = mode !== "learn";
   loadImages(topic, lang, sid);
-  document.documentElement.lang = lang === "hinglish" ? "en" : lang;
+  document.documentElement.lang = lang;
   $("#log").replaceChildren(); $("#live").textContent = ""; $("#heardNote").hidden = true; $("#judgeLine").hidden = true;
   $("#sessionTitle").textContent = `${mode === "learn" ? "Learn" : "Teach"}: ${topic.title}`;
   $("#meterLabel").textContent = mode === "learn" ? "Progress" : "Understanding";
@@ -332,7 +333,8 @@ function stopSession() {
 }
 function finish(card) {
   stopSession();
-  $("#cardSub").textContent = `${card.title} · ${card.mode === "learn" ? "Learn" : "Teach"}`;
+  const practice = card.mode === "teach" && isMock(cfg);
+  $("#cardSub").textContent = `${card.title} · ${card.mode === "learn" ? "Learn" : "Teach"}${practice ? " · Practice score: no AI judge, so mistakes aren't checked. Add a free key in Settings for a real score." : ""}`;
   $("#cardScore").textContent = "0";
   const li = (t) => { const e = document.createElement("li"); e.textContent = t; return e; };
   $("#cardWell").replaceChildren(...card.well.map(li));
@@ -365,7 +367,7 @@ function fillVoices() {
   sel.replaceChildren(new Option(key ? "Auto (natural Gemini voice)" : list[0] ? `Auto (${list[0].name})` : "Auto (browser default)", ""), ...list.map((v) => new Option(`${v.name} · ${v.lang}`, v.voiceURI)));
   sel.value = list.some((v) => v.voiceURI === cfg.voice) ? cfg.voice : "";
 }
-const PREVIEW = { en: `Hi, I'm ${CONFIG.persona}. Shall we learn something new today? It takes about 5 minutes.`, hi: `नमस्ते, मैं ${CONFIG.persona} हूँ। आज कुछ नया सीखें?`, hinglish: `Hi, main ${CONFIG.persona} hoon. Aaj kuch naya seekhein?` };
+const PREVIEW = { en: `Hi, I'm ${CONFIG.persona}. Shall we learn something new today? It takes about 5 minutes.`, hi: `नमस्ते, मैं ${CONFIG.persona} हूँ। आज कुछ नया सीखें?` };
 $("#previewVoice").onclick = () => tts.speak(PREVIEW[curLang()] || LINES[curLang()]?.preview || PREVIEW.en, LANGS[curLang()].tts, false, $("#voice").value, $("#geminiKey").value.trim());
 if (typeof speechSynthesis !== "undefined") speechSynthesis.addEventListener?.("voiceschanged", () => { if ($("#settings").open) fillVoices(); });
 function closeSettings(value) {
@@ -426,7 +428,7 @@ function applyConfig() {
 
 applyConfig();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
-renderLangs(); renderTopics(); renderLevels(); syncBoard(); updateMockNotice(); show("landing"); setState("idle"); demo();
+renderLangs(); renderTopics(); renderLevels(); syncBoard(); updateMockNotice(); history.replaceState({ view: "landing" }, ""); show("landing", false); setState("idle"); demo();
 document.querySelectorAll("input[name=lang]").forEach((r) => r.addEventListener("change", renderTopics));
 document.querySelectorAll("input[name=level]").forEach((r) => r.addEventListener("change", syncBoard));
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); show(b.dataset.go); }));
@@ -444,6 +446,13 @@ const learnSays = (t) => () => { if (S.mode !== "learn" || !S.session) return; b
 $("#deeperBtn").onclick = learnSays("go deeper");
 $("#skipBtn").onclick = learnSays("skip");
 $("#end").onclick = () => S.session && finish(S.session.card());
+function quit(to = "choose") { if (S.session) { stopSession(); S.session = null; S.queue = []; } show(to, false); }
+$("#quit").onclick = () => { quit(); history.pushState({ view: "choose" }, ""); };
+addEventListener("popstate", (e) => {
+  const from = document.body.dataset.view, to = e.state?.view || "landing";
+  if (from === "session") return quit(to === "session" ? "choose" : to);
+  show(to === "session" ? "choose" : to, false);
+});
 $("#backHome").onclick = () => show("home");
 $("#cut").onclick = bargeIn;
 document.addEventListener("keydown", (e) => {
@@ -474,10 +483,13 @@ hold.addEventListener("pointercancel", release);
 function demo() {
   const lines = [["pip", "Plants make their own food. They take in sunlight, water and carbon dioxide…"], ["you", "Wait, how does the water get to the leaf?"],
     ["pip", "Good question. Roots pull it up through thin tubes called xylem. Shall I carry on?"], ["you", "Yes. And the oxygen comes out of the leaf?"],
-    ["pip", "Exactly, through tiny pores called stomata. Quick check: what goes in through them?"]];
+    ["pip", "Exactly, through tiny pores called stomata. Quick check: what goes in through them?"], ["you", "Carbon dioxide!"],
+    ["sys", "Teach mode · now you explain it to Pip"], ["you", "So plants make glucose, and it all happens in the mitochondria."],
+    ["pip", "Wait, are you sure? I thought that happens in the chloroplast."], ["you", "Oh right, chloroplasts. Mitochondria use the glucose later."],
+    ["pip", "That makes sense now. What does chlorophyll do?"]];
   const log = $("#demoLog"); let i = 0;
   const add = () => { const [who, t] = lines[i++], li = document.createElement("li"); li.className = `demo-msg ${who}`; li.textContent = t; log.append(li); };
-  add(); add();
+  add(); add(); add(); add();
   const step = () => {
     if ($("#landing").hidden) return setTimeout(step, 1500);
     if (i === lines.length) { log.replaceChildren(); i = 0; }

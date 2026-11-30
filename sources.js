@@ -71,7 +71,7 @@ const sentencesOf = (t) => (String(t).replace(/\s*\([^()]*\)/g, "").replace(/\[\
 const shorten = (s, n) => (s.length <= n ? s : s.slice(0, s.lastIndexOf(" ", n)) + "…");
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const has = (text, term) => new RegExp(`(^|[^\\p{L}])${esc(term)}(?=$|[^\\p{L}])`, "iu").test(text);
-const GAP = { en: "Fill the gap:", hi: "खाली जगह भरो:", hinglish: "Gap bharo:" }, BLANK = { en: "blank", hi: "खाली", hinglish: "blank" };
+const GAP = { en: "Fill the gap:", hi: "खाली जगह भरो:" }, BLANK = { en: "blank", hi: "खाली" };
 
 function jargonOf(doc, all) {
   const tl = doc.title.toLowerCase();
@@ -97,7 +97,7 @@ export function buildOutline(doc, { level = DEFAULT_LEVEL, lang = "en" } = {}) {
   const outline = groups.map((g) => {
     const first = g.ss[0];
     const term = [...jargon].sort((a, b) => b.length - a.length).find((t) => has(first, t))
-      || keywords(first, 6).find((w) => !doc.title.toLowerCase().includes(w));
+      || keywords(first, 12).filter((w) => !doc.title.toLowerCase().includes(w) && !/ly$/.test(w)).sort((a, b) => b.length - a.length)[0];
     const gapped = term ? first.replace(new RegExp(esc(term), "i"), BLANK[lang] || LINES[lang]?.blank || BLANK.en) : first;
     return {
       idea: shorten(first, 170), explain: g.ss.slice(0, n).join(" "),

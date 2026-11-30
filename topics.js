@@ -90,7 +90,6 @@ const L = (label, native, asr, wiki, script) => ({ label, native, asr, tts: asr,
 export const LANGS = {
   en: { label: "English", native: "English", asr: "en-IN", tts: "en-IN", wiki: "en", llm: "English" },
   hi: { label: "Hindi", native: "हिन्दी", asr: "hi-IN", tts: "hi-IN", wiki: "hi", llm: "Hindi in Devanagari script" },
-  hinglish: { label: "Hinglish", native: "Hinglish", asr: "en-IN", tts: "en-IN", wiki: "en", llm: "Hinglish (Hindi and English mixed, in Roman script), the same mix the student uses" },
   bn: L("Bengali", "বাংলা", "bn-IN", "bn", "Bengali"),
   te: L("Telugu", "తెలుగు", "te-IN", "te", "Telugu"),
   mr: L("Marathi", "मराठी", "mr-IN", "mr", "Devanagari"),
@@ -138,18 +137,6 @@ export const PHRASES = {
     ack: "ओह, समझ गया। आगे क्या होता है?", goodQ: "अच्छा सवाल।", inShort: "छोटे में कहूँ तो:",
     deeper: (n) => `चलो गहराई में चलते हैं। इसे ${n} छोटे हिस्सों में समझते हैं।`, deepest: "यहाँ इतनी गहराई काफ़ी है। आगे चलते हैं।",
     skipped: "ठीक है, आगे बढ़ते हैं।", hook: (h) => `यह क्यों ज़रूरी है? ${h}`,
-  },
-  hinglish: {
-    teachMe: "Okay, mujhe sikhao!", carryOn: "Shall I carry on? Aage badhun?", didntCatch: "Sorry, samajh nahi aaya, ek baar phir bolo?",
-    buzz: (t) => `Ruko ruko! "${t}" ka matlab kya hai?`, lost: "Hmm, main lost ho gaya. Thoda aur batao?",
-    learnIntro: (t) => `Chalo ${t} saath mein seekhte hain. Kabhi bhi bol ke rok sakte ho.`, checkIntro: "Quick check.",
-    right: "Haan, bilkul sahi!", wrong: "Not quite. Main ise doosre tareeke se samjhata hoon.",
-    moveOn: "Okay, aage chalte hain.", done: (t) => `${t} poora ho gaya. Bahut badhiya!`,
-    why: "Par aisa kyun hota hai? Why samajh nahi aaya.", example: "Ek real-life example do na, jaise ghar mein?",
-    flaw: (s) => `Achha, toh ${s}? Sahi samjha maine?`, pop: (q) => `Pop question! ${q}`, flag: (i) => `Ruko, ek step miss ho gaya lagta hai: ${i}`,
-    ack: "Oh, samajh gaya. Aage kya hota hai?", goodQ: "Achha sawaal.", inShort: "Short mein:",
-    deeper: (n) => `Chalo deeper chalte hain. Ise ${n} chhote parts mein samjhte hain.`, deepest: "Itna deep kaafi hai. Aage chalte hain.",
-    skipped: "Okay, skip karke aage chalte hain.", hook: (h) => `Kyun zaroori hai? ${h}`,
   },
 };
 

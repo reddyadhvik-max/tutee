@@ -5,7 +5,7 @@ export const LOCAL_MODEL = "gemma-2-2b-it-q4f16_1-MLC";
 export const DEFAULTS = { provider: "mock", groqModel: "openai/gpt-oss-20b", geminiModel: "gemini-flash-lite-latest", timeoutMs: 6000 };
 
 const langLine = (ctx) => `The student's words are raw speech-to-text, possibly mixed Hindi/English or with recognition slips; take them as is.
-${!ctx.lang || ctx.lang === "en" || ctx.lang === "hinglish" ? `Reply in the same language mix and script the student used. If unsure, use ${(LANGS[ctx.lang] || LANGS.en).llm}.` : `Reply in ${LANGS[ctx.lang].llm}, the language the student chose; keep technical terms they use as is.`} Spoken style: no markdown, no emoji, no lists.`;
+Reply only in ${(LANGS[ctx.lang] || LANGS.en).llm}, the language the student chose, even if they mix in other words; keep technical terms they use as is. Spoken style: no markdown, no emoji, no lists.`;
 const outlineText = (ctx) => ctx.topic.outline.map((o, i) => `${i + 1}. ${o.idea}`).join("\n");
 const levelLine = (ctx) => { const t = ctx.topic || ctx, L = LEVELS[t.level], B = L?.school && BOARDS.find((b) => b.id === t.board && b.id !== "other"); return `${L ? `The student is ${L.llm}.` : ""}${B ? ` Follow the ${B.label} syllabus and its textbook terms.` : ""}${t.focus ? ` Their focus: "${t.focus}".` : ""}`; };
 const notesLine = (ctx) => (ctx.topic?.notes ? `\nThe student's own study material is the reference (prefer it over general knowledge):\n"""${ctx.topic.notes.slice(0, 3000)}"""` : "");
@@ -265,6 +265,14 @@ function extraPoints(all, topic) {
     .filter((s) => !coverage(s, topic.outline).some(Boolean) && words(s).filter((w) => !STOP.has(w) && pool.has(w)).length >= 2).slice(0, 2);
 }
 
+async function define(term, ctx) {
+  try {
+    const r = await fetch(`https://${LANGS[ctx.lang]?.wiki || "en"}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(term.replace(/ /g, "_"))}?redirect=true`, { signal: AbortSignal.timeout(4000) });
+    const j = r.ok ? await r.json() : null;
+    return j?.type === "standard" && j.extract ? (j.extract.match(/[^.!?।]+[.!?।]+/g) || [j.extract]).slice(0, 2).join(" ").trim() : null;
+  } catch { return null; }
+}
+
 export const MOCK = {
   pip(ctx) {
     const p = P(ctx), n = ctx.text.trim().split(/\s+/).length;
@@ -289,6 +297,10 @@ export const MOCK = {
     if (/example|udaharan|उदाहरण|real/.test(q)) return { say: ctx.chunk.alt };
     if (/why|kyun|क्यों|how|kaise/.test(q)) return { say: `${P(ctx).goodQ} ${ctx.chunk.alt}` };
     const qk = words(q).filter((w) => !STOP.has(w));
+    if (/what (is|are|does)|mean|matlab|मतलब|क्या है/.test(q)) {
+      const term = qk.filter((w) => !/^(mean|meaning|means|wait|here|matlab|exactly|actually)$/.test(w)).slice(-3).join(" ");
+      if (term) return define(term, ctx).then((d) => d ? { say: d } : { say: `${P(ctx).inShort} ${ctx.chunk.idea}` });
+    }
     const pool = ctx.topic.outline.flatMap((o) => [...splitS(o.explain), ...splitS(o.alt), ...(o.more || [])]);
     const best = pool.map((s) => [s, qk.filter((w) => s.toLowerCase().includes(w)).length]).sort((a, b) => b[1] - a[1])[0];
     if (best?.[1]) return { say: best[0] };
