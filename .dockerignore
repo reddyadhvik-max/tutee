@@ -1,0 +1,9 @@
+.git
+shots
+fixtures
+check.js
+Dockerfile
+docker-compose.yml
+.dockerignore
+.env
+*.md

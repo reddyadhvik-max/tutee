@@ -85,6 +85,7 @@ export class Learn {
   // Answer, then "Shall I carry on?"; anything other than yes is treated as another question.
   async answer(q) {
     for (let n = 0; q && !this.stopped && n < 5; n++) {
+      if (intent(q)) return this.handle(q);
       this.questions.push(q);
       const r = await this.ask("answer", { topic: this.topic, lang: this.lang, chunk: this.out[this.idx] || this.out.at(-1), text: q });
       if (!(await this.say(r.say, "answer"))) { q = await this.io.listen(LEARN.questionMs); continue; }
