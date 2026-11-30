@@ -1,4 +1,4 @@
-import { LEVELS, LANGS, DEFAULT_LEVEL, keywords, validateTopic } from "./topics.js";
+import { LEVELS, LANGS, LINES, DEFAULT_LEVEL, keywords, validateTopic } from "./topics.js";
 
 export const wikiHost = (lang) => `https://${LANGS[lang]?.wiki || "en"}.wikipedia.org`;
 const api = (lang, q) => `${wikiHost(lang)}/w/api.php?${new URLSearchParams({ format: "json", formatversion: "2", origin: "*", ...q })}`;
@@ -9,7 +9,13 @@ async function getJSON(url, fetchFn, ms = 8000) {
   finally { clearTimeout(t); }
 }
 
-export async function fetchWiki(query, lang = "en", fetchFn = fetch) {
+export async function fetchWiki(query, lang = "en", fetchFn = fetch, viaEn = true) {
+  const code = LANGS[lang]?.wiki || "en";
+  if (viaEn && code !== "en" && /^[\x00-\x7F]+$/.test(query)) {
+    const en = await getJSON(api("en", { action: "query", generator: "search", gsrsearch: query, gsrlimit: "1", prop: "langlinks", lllang: code }), fetchFn).catch(() => null);
+    const title = en?.query?.pages?.[0]?.langlinks?.[0]?.title;
+    if (title) return fetchWiki(title, lang, fetchFn, false);
+  }
   const s = await getJSON(api(lang, { action: "query", list: "search", srsearch: query, srlimit: "3", srnamespace: "0" }), fetchFn);
   for (const { title } of s?.query?.search || []) {
     const summary = await getJSON(`${wikiHost(lang)}/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`, fetchFn).catch(() => null);
@@ -92,11 +98,11 @@ export function buildOutline(doc, { level = DEFAULT_LEVEL, lang = "en" } = {}) {
     const first = g.ss[0];
     const term = [...jargon].sort((a, b) => b.length - a.length).find((t) => has(first, t))
       || keywords(first, 6).find((w) => !doc.title.toLowerCase().includes(w));
-    const gapped = term ? first.replace(new RegExp(esc(term), "i"), BLANK[lang] || BLANK.en) : first;
+    const gapped = term ? first.replace(new RegExp(esc(term), "i"), BLANK[lang] || LINES[lang]?.blank || BLANK.en) : first;
     return {
       idea: shorten(first, 170), explain: g.ss.slice(0, n).join(" "),
       alt: g.ss.slice(n, 2 * n).join(" ") || g.ss.slice(0, n).join(" "),
-      check: term ? `${GAP[lang] || GAP.en} "${shorten(gapped, 220)}"` : `Can you explain this in your own words: ${shorten(first, 120)}`,
+      check: term ? `${GAP[lang] || LINES[lang]?.gap || GAP.en} "${shorten(gapped, 220)}"` : (LINES[lang]?.own || "Can you explain this in your own words: {x}").replace("{x}", shorten(first, 120)),
       answer: term ? [term.toLowerCase()] : keywords(first), more: g.ss.slice(2 * n, 2 * n + 8),
     };
   });

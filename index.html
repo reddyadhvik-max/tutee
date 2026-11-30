@@ -191,7 +191,8 @@
 <dialog class="settings" id="settings" aria-labelledby="settingsTitle">
   <form method="dialog" class="settings-form">
     <div class="drawer-head"><h2 id="settingsTitle">Settings</h2><button class="icon-btn" value="cancel" aria-label="Close settings"><svg><use href="#i-x"/></svg></button></div>
-    <label>Provider <select id="provider"><option value="mock">Mock (no key)</option><option value="groq">Groq free (gpt-oss-20b)</option><option value="gemini">Gemini free (Flash-Lite)</option></select></label>
+    <label>Provider <select id="provider"><option value="mock">Mock (no key)</option><option value="groq">Groq free (gpt-oss-20b)</option><option value="gemini">Gemini free (Flash-Lite)</option><option value="local">On-device AI, no key (open-source Gemma 2B)</option></select></label>
+    <p class="settings-note" id="localNote" hidden>Runs fully in this browser, no account. First use downloads about 1.4 GB once (Chrome or Edge with WebGPU). Smaller than Gemini, so answers are simpler.</p>
     <label>Groq key <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
     <label>Gemini key <input id="geminiKey" type="password" autocomplete="off" placeholder="AIza..."></label>
     <div class="voice-row"><label>Pip's voice <select id="voice"></select></label><button class="link-btn" id="previewVoice" type="button">Preview</button></div>

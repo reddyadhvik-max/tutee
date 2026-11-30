@@ -44,14 +44,46 @@ export const VOICE = { rate: 0.95, pitch: [1.12, 1.18, 1.07], pauseMs: 220 };
 
 export const speaking = () => !!current;
 
-export function speak(text, lang = "en-IN", mute = false, voiceURI = "") {
+const clips = new Map();
+export const GEMINI_VOICE = "gemini";
+async function geminiClip(text, key, signal) {
+  if (clips.has(text)) return clips.get(text);
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent", {
+    method: "POST", signal, headers: { "x-goog-api-key": key, "content-type": "application/json" },
+    body: JSON.stringify({ contents: [{ parts: [{ text: `Say in a warm, lively, friendly tutor voice: ${text}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Leda" } } } } }),
+  });
+  if (!r.ok) throw new Error(`tts ${r.status}`);
+  const d = (await r.json()).candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
+  if (!d) throw new Error("tts empty");
+  const url = `data:${d.mimeType.startsWith("audio/wav") ? "audio/wav" : d.mimeType};base64,${d.data}`;
+  clips.set(text, url);
+  return url;
+}
+
+export function speak(text, lang = "en-IN", mute = false, voiceURI = "", geminiKey = "") {
   cancel();
   return new Promise((done) => {
     const tok = { t: 0, over: false };
-    const end = (ok) => { if (tok.over) return; tok.over = true; clearTimeout(tok.t); if (current === tok) current = null; done(ok); };
+    const end = (ok) => { if (tok.over) return; tok.over = true; clearTimeout(tok.t); tok.audio?.pause(); tok.ctl?.abort(); if (current === tok) current = null; done(ok); };
     tok._cut = () => end(false);
     current = tok;
     const s = synth();
+    if (!mute && geminiKey && (!voiceURI || voiceURI === GEMINI_VOICE)) {
+      tok.ctl = new AbortController();
+      const slow = setTimeout(() => tok.ctl.abort(), 9000);
+      geminiClip(text, geminiKey, tok.ctl.signal).then((url) => {
+        clearTimeout(slow);
+        if (tok.over) return;
+        const a = (tok.audio = new Audio(url));
+        a.onended = () => end(true); a.onerror = () => browser();
+        a.play().catch(() => browser());
+      }, () => { clearTimeout(slow); if (!tok.over) browser(); });
+      return;
+    }
+    browser();
+    function browser() {
+    if (tok.over) return;
+    tok.audio = null;
     if (mute || !s) { tok.t = setTimeout(() => end(true), Math.min(2500, 300 + text.length * 15)); return; }
     const ps = parts(naturalize(text, lang)), v = pickVoice(lang, voiceURI);
     const say = (i) => {
@@ -67,6 +99,7 @@ export function speak(text, lang = "en-IN", mute = false, voiceURI = "") {
       s.speak(u);
     };
     say(0);
+    }
   });
 }
 

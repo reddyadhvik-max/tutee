@@ -1,7 +1,7 @@
-import { TOPICS, PHRASES, LANGS, LEVELS, BOARDS, DEFAULT_LEVEL, mockTopic, localTopic } from "./topics.js";
+import { TOPICS, TOPIC_I18N, LINES, PHRASES, LANGS, LEVELS, BOARDS, DEFAULT_LEVEL, mockTopic, localTopic } from "./topics.js";
 import { wikiTopic, notesTopic } from "./sources.js";
 import { fetchImages } from "./images.js";
-import { ask as rawAsk, isMock, mockReason, testConnection, DEFAULTS } from "./provider.js";
+import { ask as rawAsk, isMock, mockReason, testConnection, DEFAULTS, local } from "./provider.js";
 import { CONFIG } from "./config.js";
 import { TurnManager } from "./turn.js";
 import * as tts from "./tts.js";
@@ -101,7 +101,7 @@ async function say(text, kind = "", cls = kind) {
   }
   setState("speaking");
   if (!cfg.headphones) micOff();
-  const finished = await tts.speak(text, LANGS[S.lang].tts, cfg.mute, cfg.voice);
+  const finished = await tts.speak(text, LANGS[S.lang].tts, cfg.mute, cfg.voice, cfg.geminiKey);
   if (sid !== S.sid) return false;
   setState("listening"); micOn();
   return finished;
@@ -228,7 +228,7 @@ async function resolveTopic(lang) {
   if (!typed && !notes) { toast("Type a topic, or tap a suggestion."); $("#customTopic").focus(); return null; }
   const board = curBoard(), meta = { level, focus, ...(board ? { board } : {}), ...(notes ? { notes } : {}) };
   const key = demoKey(typed.toLowerCase(), lang);
-  if (key && !notes && (isMock(cfg) || (level === DEFAULT_LEVEL && !focus))) return { ...localTopic(key, lang), ...meta };
+  if (key && !notes && (lang === "en" || TOPIC_I18N[key]?.[lang]) && (isMock(cfg) || (level === DEFAULT_LEVEL && !focus))) return { ...localTopic(key, lang), ...meta };
   const k = `tutee.topic.${lang}.${level}.${board}.${focus.toLowerCase()}.${typed.toLowerCase()}${notes ? `.n${hash(notes)}` : ""}`;
   try { const c = JSON.parse(store.get(k)); if (c?.outline && (c.src === "llm" || isMock(cfg))) return c; } catch {}
   return preparing(typed ? `“${typed}” · ${LEVELS[level].label}${focus ? ` · ${focus}` : ""}` : "From your notes", async () => {
@@ -357,15 +357,16 @@ function openSettings() {
   fillVoices();
   $("#testResult").textContent = ""; $("#testResult").className = "test-result";
   $("#settings").classList.remove("closing");
-  $("#settings").showModal();
+  syncLocal(); $("#settings").showModal();
 }
 function fillVoices() {
   const list = tts.rankVoices(tts.voices(), LANGS[curLang()].tts), sel = $("#voice");
-  sel.replaceChildren(new Option(list[0] ? `Auto (${list[0].name})` : "Auto (browser default)", ""), ...list.map((v) => new Option(`${v.name} · ${v.lang}`, v.voiceURI)));
+  const key = $("#geminiKey").value.trim();
+  sel.replaceChildren(new Option(key ? "Auto (natural Gemini voice)" : list[0] ? `Auto (${list[0].name})` : "Auto (browser default)", ""), ...list.map((v) => new Option(`${v.name} · ${v.lang}`, v.voiceURI)));
   sel.value = list.some((v) => v.voiceURI === cfg.voice) ? cfg.voice : "";
 }
 const PREVIEW = { en: `Hi, I'm ${CONFIG.persona}. Shall we learn something new today? It takes about 5 minutes.`, hi: `नमस्ते, मैं ${CONFIG.persona} हूँ। आज कुछ नया सीखें?`, hinglish: `Hi, main ${CONFIG.persona} hoon. Aaj kuch naya seekhein?` };
-$("#previewVoice").onclick = () => tts.speak(PREVIEW[curLang()] || PREVIEW.en, LANGS[curLang()].tts, false, $("#voice").value);
+$("#previewVoice").onclick = () => tts.speak(PREVIEW[curLang()] || LINES[curLang()]?.preview || PREVIEW.en, LANGS[curLang()].tts, false, $("#voice").value, $("#geminiKey").value.trim());
 if (typeof speechSynthesis !== "undefined") speechSynthesis.addEventListener?.("voiceschanged", () => { if ($("#settings").open) fillVoices(); });
 function closeSettings(value) {
   const d = $("#settings"); if (d.classList.contains("closing")) return;
@@ -386,6 +387,13 @@ $("#settings").addEventListener("close", () => {
   updateMockNotice(); toast(isMock(cfg) ? "Saved. API key not set, so Pip uses scripted replies." : `Saved. Using ${cfg.provider}.`);
 });
 
+local.onProgress = ({ progress = 0, text = "" }) => {
+  const msg = progress >= 1 ? "On-device AI ready." : `Loading on-device AI: ${Math.round(progress * 100)}%${/cache/i.test(text) ? " (from cache)" : ""}`;
+  $("#localNote").hidden = false; $("#localNote").textContent = msg;
+  if (!$("#preparing").hidden) $("#prepWhat").textContent = msg; else if (progress < 1) toast(msg);
+};
+const syncLocal = () => ($("#localNote").hidden = $("#provider").value !== "local");
+$("#provider").addEventListener("change", syncLocal);
 $("#testConn").onclick = async () => {
   const b = $("#testConn"), out = $("#testResult");
   const draft = { ...cfg, provider: $("#provider").value, groqKey: $("#groqKey").value.trim(), geminiKey: $("#geminiKey").value.trim() };

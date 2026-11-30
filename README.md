@@ -30,6 +30,8 @@ Then open http://localhost:8767.
 
 No `.env` or API key is needed to start. Keys are optional and typed into Settings in the app (kept in your browser only); `.env.example` lists them for reference. With no key, Pip runs in mock mode, so you can try the whole flow straight away: typed topics are built from a free Wikipedia article (see below), and Pip's replies are scripted. Add `?mute` to the URL if you want Pip's text without its voice.
 
+No key and no account at all: pick **On-device AI** in Settings. It runs the open-source Gemma 2 2B model in the browser with WebLLM (WebGPU, Chrome or Edge). The first use downloads about 1.4 GB once, then it works offline. With a Gemini key, Pip also speaks with Gemini's natural voice in every language, and falls back to the browser voice when the free limit is hit.
+
 Self-checks: `node check.js` (no dependencies). `SPEC_CHECKLIST.md` lists every promised behaviour, where it lives and how it was checked.
 
 Once loaded, the app also works offline in mock mode: a small service worker (`sw.js`) caches the static files. It never caches API calls. On Android Chrome you can "Add to Home screen" (`manifest.webmanifest`).
@@ -40,7 +42,7 @@ Once loaded, the app also works offline in mock mode: a small service worker (`s
 |---|---|---|
 | A free key | the LLM: 4-10 ideas depending on how broad the topic is, at your level, language and focus, plus jargon, one real-life hook and 3 related topics. Validated (junk, placeholders, duplicates rejected) | "Outline made by Groq/Gemini" |
 | Pasted notes (key or not) | your text only. With a key the LLM is told to use nothing else; without one, each section of your notes becomes an idea. Pip, the checks and the judge use the notes as the reference | "Based on your notes" |
-| No key | Wikipedia (en, or hi for Hindi): REST summary + the article's plain text via the MediaWiki API (`origin=*`, no key). Ideas = intro paragraphs and sections, chunk size by level, "fill the gap" checks with keyword answers, jargon = linked concept terms, related = links in the intro | "Based on Wikipedia: <title>" with a link (text CC BY-SA) |
+| No key | Wikipedia in the chosen language (an English topic name is matched to the local article through its language link): REST summary + the article's plain text via the MediaWiki API (`origin=*`, no key). Ideas = intro paragraphs and sections, chunk size by level, "fill the gap" checks with keyword answers, jargon = linked concept terms, related = links in the intro | "Based on Wikipedia: <title>" with a link (text CC BY-SA) |
 | No key, offline or nothing found | the old generic outline | "Generic outline" |
 
 Outlines are cached in localStorage per language + level + focus + topic (+ a hash of your notes). Demo topics are used as they are when there's no key, or at the default level with no focus.

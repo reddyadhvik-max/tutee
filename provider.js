@@ -1,6 +1,7 @@
 import { PHRASES, LANGS, LEVELS, BOARDS, mockTopic, validateTopic, cleanIdea, keywords } from "./topics.js";
 import { CONFIG } from "./config.js";
 
+export const LOCAL_MODEL = "gemma-2-2b-it-q4f16_1-MLC";
 export const DEFAULTS = { provider: "mock", groqModel: "openai/gpt-oss-20b", geminiModel: "gemini-flash-lite-latest", timeoutMs: 6000 };
 
 const langLine = (ctx) => `The student's words are raw speech-to-text, possibly mixed Hindi/English or with recognition slips; take them as is.
@@ -46,7 +47,7 @@ Build everything ONLY from the study material below; do not add facts that are n
 Material:
 """${ctx.notes.slice(0, 12000)}"""` : ""}
 Write every sentence with normal capital letters (sentence case, proper nouns and acronyms like UPI capitalised); only the jargon list is lowercase.
-Return only JSON: {"title": "...", "jargon": [6-8 key technical terms, lowercase, in the student's script],
+Return only JSON: {"title": "the topic name in ${(LANGS[ctx.lang] || LANGS.en).label}", "jargon": [6-8 key technical terms, lowercase, in the student's script],
 "hook": "one real-life hook that makes the topic matter, 1-2 sentences", "related": [3 short titles of related topics to study next],
 "outline": [4-10 objects in teaching order: {"idea": "one-line key idea", "explain": "2-3 plain spoken sentences",
 "alt": "the same idea explained another way, with an everyday analogy, 2 sentences", "check": "one quick question", "answer": ["2-4 keywords a right answer contains"]}]}`,
@@ -70,7 +71,7 @@ const MAXTOK = { topic: 4000, deeper: 2000 };
 export class ApiError extends Error {
   constructor(kind, detail = "", status = 0) { super(detail || kind); this.kind = kind; this.status = status; }
 }
-const NAMES = { groq: "Groq", gemini: "Gemini" };
+const NAMES = { groq: "Groq", gemini: "Gemini", local: "On-device AI" };
 export function plainError(e, provider, test = false) {
   const p = NAMES[provider] || provider;
   const [core, fallback] = ({
@@ -104,7 +105,27 @@ async function post(url, init) {
   try { return await r.json(); } catch { throw new ApiError("bad", "response was not JSON"); }
 }
 
+let engine = null;
+export const local = { onProgress: () => {} };
+export const webgpu = () => typeof navigator !== "undefined" && !!navigator.gpu;
+function localEngine() {
+  if (!webgpu()) return Promise.reject(new ApiError("bad", "this browser has no WebGPU; use Chrome or Edge on a laptop"));
+  engine ||= import("https://esm.run/@mlc-ai/web-llm").then(({ CreateMLCEngine }) => CreateMLCEngine(LOCAL_MODEL, { initProgressCallback: (p) => local.onProgress(p) }))
+    .catch((e) => { engine = null; throw new ApiError("network", e.message); });
+  return engine;
+}
+
 export const providers = {
+  async local({ system, messages, temperature, maxTokens = 1500 }, cfg, signal) {
+    const e = await localEngine();
+    signal?.addEventListener("abort", () => e.interruptGenerate());
+    const [first, ...rest] = messages.length ? messages : [{ role: "user", content: "Begin." }];
+    const r = await e.chat.completions.create({ temperature, max_tokens: maxTokens,
+      messages: [{ role: "user", content: `${system}\n\n${first.content}` }, ...rest] });
+    const text = r?.choices?.[0]?.message?.content;
+    if (!text) throw new ApiError("bad", "empty reply");
+    return text;
+  },
   async groq({ system, messages, temperature, maxTokens = 1500 }, cfg, signal) {
     const j = await post("https://api.groq.com/openai/v1/chat/completions", {
       signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.groqKey}` },
@@ -131,9 +152,9 @@ export const providers = {
   },
 };
 
-export const keyFor = (cfg) => (cfg.provider === "groq" ? cfg.groqKey : cfg.provider === "gemini" ? cfg.geminiKey : "");
+export const keyFor = (cfg) => (cfg.provider === "groq" ? cfg.groqKey : cfg.provider === "gemini" ? cfg.geminiKey : cfg.provider === "local" ? "on-device" : "");
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
-export const isMock = (cfg) => !providers[cfg.provider] || !keyFor(cfg) || offline() || Date.now() < (cfg.mockUntil || 0);
+export const isMock = (cfg) => !providers[cfg.provider] || !keyFor(cfg) || (offline() && cfg.provider !== "local") || Date.now() < (cfg.mockUntil || 0);
 export function mockReason(cfg) {
   if (!providers[cfg.provider] || !keyFor(cfg)) return "nokey";
   if (offline()) return "offline";
@@ -142,8 +163,10 @@ export function mockReason(cfg) {
 
 export async function ask(task, ctx, cfg = DEFAULTS, onFallback = () => {}) {
   if (isMock(cfg)) return MOCK[task](ctx);
+  if (cfg.provider === "local") await localEngine().catch(() => {});
   const ctl = new AbortController();
-  const to = setTimeout(() => ctl.abort(), task === "topic" || task === "deeper" ? 25000 : cfg.timeoutMs || DEFAULTS.timeoutMs);
+  const slow = cfg.provider === "local" ? 8 : 1;
+  const to = setTimeout(() => ctl.abort(), (task === "topic" || task === "deeper" ? 25000 : cfg.timeoutMs || DEFAULTS.timeoutMs) * slow);
   try {
     let raw;
     try { raw = await providers[cfg.provider]({ system: PROMPTS[task](ctx), messages: messagesFor(task, ctx), temperature: TEMP[task], maxTokens: MAXTOK[task] }, cfg, ctl.signal); }
@@ -159,10 +182,10 @@ export async function ask(task, ctx, cfg = DEFAULTS, onFallback = () => {}) {
 }
 
 export async function testConnection(cfg) {
-  if (!providers[cfg.provider]) return { ok: true, message: "Mock mode needs no connection. Pick Groq or Gemini to test a key." };
+  if (!providers[cfg.provider]) return { ok: true, message: "Mock mode needs no connection. Pick a provider to test it." };
   if (!keyFor(cfg)) return { ok: false, message: `Paste your ${NAMES[cfg.provider]} key first.` };
   const ctl = new AbortController(), t0 = Date.now();
-  const to = setTimeout(() => ctl.abort(), 10000);
+  const to = setTimeout(() => ctl.abort(), cfg.provider === "local" ? 900000 : 10000);
   try {
     const raw = await providers[cfg.provider]({ system: 'Reply with only this JSON: {"ok": true}', messages: [{ role: "user", content: "ping" }], temperature: 0, maxTokens: 300 }, cfg, ctl.signal);
     parseJSON(raw);
